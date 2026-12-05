@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import toast from "react-hot-toast";
@@ -16,6 +16,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { useProjects, useCreateProject, useArchiveProject } from "./useProjects";
 import DashboardBackground from "./DashboardBackground";
+import ThemeToggle from "../theme/ThemeToggle";
 import "./dashboard.css";
 
 export default function ProjectsPage() {
@@ -25,11 +26,16 @@ export default function ProjectsPage() {
   const archiveProject = useArchiveProject();
   const [newName, setNewName] = useState("");
   const [search, setSearch] = useState("");
+  const nameInputRef = useRef(null);
   const prefersReducedMotion = useReducedMotion();
 
   function handleCreate(e) {
     e.preventDefault();
-    if (!newName.trim()) return;
+    if (!newName.trim()) {
+      toast.error("Please enter a project name");
+      nameInputRef.current?.focus();
+      return;
+    }
     createProject.mutate(
       { name: newName },
       {
@@ -95,6 +101,7 @@ export default function ProjectsPage() {
           <button type="button" onClick={logout}>
             <LogOut size={14} /> Log out
           </button>
+          <ThemeToggle />
         </div>
       </aside>
 
@@ -136,6 +143,7 @@ export default function ProjectsPage() {
           <div>
             <label htmlFor="new-project-name">New project</label>
             <input
+              ref={nameInputRef}
               id="new-project-name"
               placeholder="Name your project..."
               value={newName}
@@ -146,10 +154,6 @@ export default function ProjectsPage() {
             type="submit"
             className="new-project-submit"
             disabled={createProject.isPending}
-            style={{
-              backgroundColor: "#0f1115",
-              color: "#ffffff",
-            }}
           >
             {createProject.isPending ? (
               "Creating..."

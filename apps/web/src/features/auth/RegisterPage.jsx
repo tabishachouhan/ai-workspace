@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Eye, EyeOff, ShieldCheck, FileCheck, Search } from "lucide-react";
 import api from "../../lib/api";
 import { useAuth } from "./AuthContext";
+import ThemeToggle from "../theme/ThemeToggle";
 import "./auth.css";
 
 const GOOGLE_AUTH_URL = import.meta.env.VITE_API_URL
@@ -27,7 +28,11 @@ export default function RegisterPage() {
       login({ accessToken: res.data.accessToken, refreshToken: res.data.refreshToken }, res.data.user);
       navigate("/dashboard");
     } catch (err) {
-      toast.error(err.response?.data?.error || "Registration failed");
+      const details = err.response?.data?.details;
+      const firstDetail = details
+        ? Object.values(details).flat().find(Boolean)
+        : null;
+      toast.error(firstDetail || err.response?.data?.error || "Registration failed");
     } finally {
       setSubmitting(false);
     }
@@ -99,6 +104,9 @@ export default function RegisterPage() {
       </aside>
 
       <div className="auth-form-side">
+        <div style={{ position: "absolute", top: 20, right: 24, zIndex: 5 }}>
+          <ThemeToggle />
+        </div>
         <motion.div
           className="auth-form"
           initial={reduce ? {} : { opacity: 0, y: 22 }}
@@ -132,10 +140,14 @@ export default function RegisterPage() {
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="8 characters minimum"
+                placeholder="8+ chars, 1 uppercase, 1 number"
                 {...register("password", {
                   required: "Password is required",
                   minLength: { value: 8, message: "At least 8 characters" },
+                  validate: {
+                    hasUpper: (v) => /[A-Z]/.test(v) || "Must contain an uppercase letter",
+                    hasNumber: (v) => /[0-9]/.test(v) || "Must contain a number",
+                  },
                 })}
               />
               <button

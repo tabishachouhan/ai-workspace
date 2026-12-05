@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import "./about.css";
 import AboutBackground from "./AboutBackground";
+import ThemeToggle from "../theme/ThemeToggle";
 
 const buildHighlights = [
   {
@@ -61,6 +62,8 @@ export default function AboutPage() {
             <ArrowLeft size={16} /> Back to AI Workspace
           </Link>
         </motion.div>
+
+        <ThemeToggle />
 
         {/* Clean, single-line status capsule pill */}
         <div className="project-topbar-status">

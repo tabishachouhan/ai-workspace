@@ -20,8 +20,8 @@ export default function AboutBackground() {
           position: "absolute",
           inset: 0,
           backgroundImage: `
-            linear-gradient(rgba(15, 17, 21, 0.04) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(15, 17, 21, 0.04) 1px, transparent 1px)
+            linear-gradient(var(--lmg-grid-line, rgba(255, 255, 255, 0.04)) 1px, transparent 1px),
+            linear-gradient(90deg, var(--lmg-grid-line, rgba(255, 255, 255, 0.04)) 1px, transparent 1px)
           `,
           backgroundSize: "44px 44px",
           maskImage: "radial-gradient(ellipse 85% 65% at 50% 25%, black 40%, transparent 95%)",

@@ -1,14 +1,14 @@
 :root {
-  --wp-background: oklch(0.975 0.006 80);
-  --wp-foreground: oklch(0.18 0.025 266);
-  --wp-card: oklch(0.995 0.003 80);
-  --wp-primary: #4f46e5;
+  --wp-background: #07080d;
+  --wp-foreground: #f5f7fb;
+  --wp-card: rgba(255, 255, 255, 0.06);
+  --wp-primary: #818cf8;
   --wp-primary-foreground: #ffffff;
-  --wp-secondary: oklch(0.91 0.035 40);
-  --wp-muted-foreground: oklch(0.5 0.025 262);
-  --wp-border: oklch(0.86 0.015 266);
+  --wp-secondary: rgba(255, 255, 255, 0.08);
+  --wp-muted-foreground: #8f9bb3;
+  --wp-border: rgba(255, 255, 255, 0.16);
   --wp-ink: #0f1115;
-  --wp-mint: oklch(0.72 0.17 158);
+  --wp-mint: #34d399;
   --wp-font-sans: "Work Sans", sans-serif;
   --wp-font-display: "Instrument Serif", serif;
   --wp-font-mono: "IBM Plex Mono", monospace;
@@ -49,21 +49,21 @@
   margin-bottom: 26px;
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(8px);
-  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--wp-muted-foreground);
   font-size: 12.5px;
   font-weight: 500;
   transition: all 200ms ease;
-  box-shadow: 0 1px 4px rgba(15, 17, 21, 0.02);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .workspace-back:hover {
-  background: #ffffff;
-  color: var(--wp-primary);
-  border-color: var(--wp-primary);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.34);
   transform: translateX(-2px);
-  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.1);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
 .docs-kicker {
@@ -90,10 +90,11 @@
 .docs-count-pill {
   font-family: var(--wp-font-mono);
   font-size: 10.5px;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(15, 17, 21, 0.05);
-  color: var(--wp-muted-foreground);
+  background: rgba(103, 232, 249, 0.12);
+  border: 1px solid rgba(103, 232, 249, 0.28);
+  color: #67e8f9;
 }
 
 /* Upload Dropzone */
@@ -104,21 +105,21 @@
   width: 100%;
   padding: 16px 18px;
   margin-bottom: 18px;
-  border: 1.5px dashed oklch(0.56 0.22 269 / 35%);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px dashed rgba(255, 255, 255, 0.26);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 100%);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   color: var(--wp-foreground);
   cursor: pointer;
   transition: all 220ms ease;
   text-align: left;
-  box-shadow: 0 2px 10px rgba(15, 17, 21, 0.03);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 .upload-dropzone:hover {
-  border-color: var(--wp-primary);
-  background: #ffffff;
-  box-shadow: 0 8px 24px rgba(79, 70, 229, 0.12);
+  border-color: rgba(255, 255, 255, 0.44);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(129, 140, 248, 0.08) 100%);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45), 0 0 22px rgba(129, 140, 248, 0.16);
   transform: translateY(-1px);
 }
 .upload-dropzone:disabled {
@@ -164,12 +165,12 @@
   align-items: center;
   gap: 10px;
   padding: 32px 18px;
-  border: 1px dashed var(--wp-border);
-  border-radius: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
   text-align: center;
   color: var(--wp-muted-foreground);
   font-size: 12.5px;
-  background: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.04);
 }
 .upload-empty-hint svg {
   color: var(--wp-primary);
@@ -183,18 +184,18 @@
   gap: 12px;
   padding: 13px 15px;
   margin-bottom: 10px;
-  border: 1px solid rgba(226, 232, 240, 0.85);
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 2px 8px rgba(15, 17, 21, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   transition: all 200ms ease;
 }
 .doc-card:hover {
-  background: #ffffff;
-  border-color: var(--wp-primary);
-  box-shadow: 0 8px 20px -6px oklch(0.56 0.22 269 / 15%);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(129, 140, 248, 0.08) 100%);
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
   transform: translateX(2px);
 }
 .doc-card-badge {
@@ -325,12 +326,12 @@
 .workspace-panel {
   position: relative;
   z-index: 2;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 16px 40px -12px oklch(0.18 0.025 266 / 8%), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 55%, rgba(165, 180, 252, 0.05) 100%);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.34);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -342,8 +343,8 @@
   justify-content: space-between;
   gap: 20px;
   padding: 22px 28px;
-  border-bottom: 1px solid var(--wp-border);
-  background: rgba(255, 255, 255, 0.6);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
 }
 .panel-kicker {
   margin: 0 0 4px;
@@ -374,20 +375,19 @@
 .export-select {
   height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--wp-border);
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  background: rgba(15, 17, 25, 0.72);
   color: var(--wp-foreground);
   font-size: 12.5px;
   font-family: inherit;
   outline: none;
   cursor: pointer;
   transition: all 180ms ease;
-  box-shadow: 0 1px 3px rgba(15, 17, 21, 0.03);
 }
 .export-select:focus {
-  border-color: var(--wp-primary);
-  box-shadow: 0 0 0 3px oklch(0.56 0.22 269 / 15%);
+  border-color: rgba(255, 255, 255, 0.38);
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.22);
 }
 
 .export-button {
@@ -396,21 +396,21 @@
   gap: 7px;
   height: 36px;
   padding: 0 16px;
-  border: 1px solid var(--wp-border);
-  border-radius: 8px;
-  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
   color: var(--wp-foreground);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 180ms ease;
-  box-shadow: 0 1px 3px rgba(15, 17, 21, 0.03);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 .export-button:hover:not(:disabled) {
-  background: var(--wp-ink);
-  color: #ffffff !important;
-  border-color: var(--wp-ink);
-  box-shadow: 0 4px 12px rgba(15, 17, 21, 0.15);
+  background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 100%);
+  color: #090b10 !important;
+  border-color: #ffffff;
+  box-shadow: 0 8px 20px rgba(165, 180, 252, 0.28);
   transform: translateY(-1px);
 }
 .export-button:disabled {
@@ -488,15 +488,16 @@
   gap: 12px;
   height: 52px;
   padding: 0 18px;
-  border: 1px solid var(--wp-border);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 2px 10px rgba(15, 17, 21, 0.04);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: all 220ms ease;
 }
 .ask-bar-input:focus-within {
-  border-color: var(--wp-primary);
-  box-shadow: 0 0 0 3px oklch(0.56 0.22 269 / 15%), 0 8px 24px rgba(79, 70, 229, 0.08);
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2), 0 10px 24px rgba(0, 0, 0, 0.35);
 }
 .ask-search-icon {
   color: var(--wp-primary);
@@ -544,21 +545,21 @@
   height: 52px !important;
   padding: 0 26px !important;
   border-radius: 12px !important;
-  background: #0f1115 !important;
-  color: #ffffff !important;
-  border: 1px solid #0f1115 !important;
+  background: linear-gradient(135deg, #ffffff 0%, #dbe3ef 48%, #9aa7bd 100%) !important;
+  color: #090b10 !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
   font-size: 14px !important;
   font-weight: 650 !important;
   cursor: pointer !important;
   transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1) !important;
-  box-shadow: 0 4px 14px rgba(15, 17, 21, 0.18) !important;
+  box-shadow: 0 8px 24px rgba(148, 163, 184, 0.25), inset 0 1px 0 #ffffff !important;
   white-space: nowrap !important;
 }
 .ask-submit:hover:not(:disabled) {
-  background: var(--wp-primary) !important;
-  border-color: var(--wp-primary) !important;
-  color: #ffffff !important;
-  box-shadow: 0 8px 24px oklch(0.56 0.22 269 / 35%) !important;
+  background: linear-gradient(135deg, #ffffff 0%, #e2e8f0 50%, #cbd5e1 100%) !important;
+  border-color: #ffffff !important;
+  color: #090b10 !important;
+  box-shadow: 0 12px 30px rgba(165, 180, 252, 0.35), inset 0 1px 0 #ffffff !important;
   transform: translateY(-1px) !important;
 }
 .ask-submit:disabled {
@@ -635,19 +636,19 @@
   justify-content: space-between;
   gap: 16px;
   padding: 16px 20px;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  backdrop-filter: blur(14px);
   text-align: left;
   cursor: pointer;
   transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 2px 8px rgba(15, 17, 21, 0.02);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 .chat-step-card:hover {
-  background: #ffffff;
-  border-color: var(--wp-primary);
-  box-shadow: 0 10px 24px -6px oklch(0.56 0.22 269 / 18%);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(129, 140, 248, 0.09) 100%);
+  border-color: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
   transform: translateY(-2px);
 }
 .chat-step-left {
@@ -699,16 +700,18 @@
 
 /* Query Cards */
 .query-card {
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
   padding: 22px 26px;
   margin-bottom: 20px;
-  background: #ffffff;
-  box-shadow: 0 4px 16px rgba(15, 17, 21, 0.04);
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   transition: all 200ms ease;
 }
 .query-card:hover {
-  box-shadow: 0 8px 26px -6px oklch(0.18 0.025 266 / 10%);
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
 }
 .query-card.error {
   border-color: oklch(0.6 0.2 25 / 35%);

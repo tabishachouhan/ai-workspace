@@ -1,35 +1,34 @@
 :root {
-  --lp-background: oklch(0.975 0.006 80);
-  --lp-foreground: oklch(0.18 0.025 266);
-  --lp-card: oklch(0.995 0.003 80);
-  --lp-primary: #4f46e5; --lp-primary: oklch(0.56 0.22 269);
-  --lp-primary-foreground: #ffffff; --lp-primary-foreground: oklch(0.99 0.002 260);
-  --lp-secondary: oklch(0.91 0.035 40);
-  --lp-secondary-foreground: oklch(0.3 0.04 30);
-  --lp-muted-foreground: oklch(0.5 0.025 262);
+  --lp-background: #07080d;
+  --lp-foreground: #f5f7fb;
+  --lp-card: rgba(255, 255, 255, 0.06);
+  --lp-primary: #818cf8;
+  --lp-primary-foreground: #ffffff;
+  --lp-secondary: rgba(255, 255, 255, 0.08);
+  --lp-secondary-foreground: #e2e8f0;
+  --lp-muted-foreground: #8f9bb3;
   --lp-accent: oklch(0.68 0.18 29);
-  --lp-border: oklch(0.86 0.015 266);
-  --lp-ink: #0f1115; --lp-ink: oklch(0.14 0.03 266);
-  --lp-ink-soft: oklch(0.2 0.035 267);
-  --lp-paper: #fdfcfa; --lp-paper: oklch(0.985 0.008 80);
-  --lp-electric: oklch(0.65 0.2 269);
-  --lp-electric-soft: oklch(0.8 0.12 270);
-  --lp-mint: oklch(0.72 0.17 158);
+  --lp-border: rgba(255, 255, 255, 0.14);
+  --lp-ink: #0a0c13;
+  --lp-ink-soft: #121622;
+  --lp-paper: rgba(255, 255, 255, 0.06);
+  --lp-electric: #818cf8;
+  --lp-electric-soft: #a5b4fc;
+  --lp-mint: #34d399;
   --lp-coral: oklch(0.7 0.18 28);
-  --lp-glass: oklch(0.25 0.035 268 / 56%);
-  --lp-glass-border: oklch(0.95 0.012 270 / 14%);
-  --lp-line-dark: oklch(0.95 0.012 270 / 10%);
-  --lp-shadow-product: 0 36px 90px oklch(0.12 0.05 269 / 38%);
+  --lp-glass: linear-gradient(145deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 100%);
+  --lp-glass-border: rgba(255, 255, 255, 0.18);
+  --lp-line-dark: rgba(255, 255, 255, 0.1);
+  --lp-shadow-product: 0 36px 90px rgba(0, 0, 0, 0.65);
   --lp-font-sans: "Work Sans", sans-serif;
   --lp-font-display: "Instrument Serif", serif;
   --lp-font-mono: "IBM Plex Mono", monospace;
 }
 
-.site-shell { min-height: 100vh; overflow: hidden; background: var(--lp-background); font-family: var(--lp-font-sans); color: var(--lp-foreground); }
+.site-shell { position: relative; min-height: 100vh; overflow: hidden; background: var(--lp-background); font-family: var(--lp-font-sans); color: var(--lp-foreground); }
 .site-shell a { color: inherit; text-decoration: none; }
 .site-shell button { font: inherit; }
-
-.nav-shell { width: min(100% - 48px, 1240px); height: 78px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--lp-border); }
+.nav-shell { position: relative; z-index: 2; width: min(100% - 48px, 1240px); height: 78px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--lp-border); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
 .brand-mark { width: 27px; height: 27px; display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 2px; padding: 5px; border-radius: 6px; background: var(--lp-ink); }
 .brand-mark span { display: block; background: var(--lp-paper); border-radius: 1px; }
@@ -39,8 +38,8 @@
 .nav-links, .nav-actions { display: flex; align-items: center; gap: 30px; font-size: 14px; }
 .nav-links a, .text-link { color: var(--lp-muted-foreground); transition: color 180ms ease; }
 .nav-links a:hover, .text-link:hover { color: var(--lp-foreground); }
-.lp-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 22px; border: 1px solid transparent; border-radius: 6px; background: var(--lp-ink); color: var(--lp-primary-foreground); font-size: 14px; font-weight: 650; transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease; cursor: pointer; }
-.lp-button:hover { transform: translateY(-2px); background: var(--lp-primary); box-shadow: 0 12px 30px oklch(0.56 0.22 269 / 24%); }
+.lp-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 22px; border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 10px; background: linear-gradient(135deg, #ffffff 0%, #dbe3ef 48%, #9aa7bd 100%); color: #090b10; font-size: 14px; font-weight: 650; transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease; cursor: pointer; box-shadow: 0 8px 24px rgba(148, 163, 184, 0.24), inset 0 1px 0 #ffffff; }
+.lp-button:hover { transform: translateY(-2px); background: linear-gradient(135deg, #ffffff 0%, #e2e8f0 50%, #cbd5e1 100%); box-shadow: 0 12px 30px rgba(165, 180, 252, 0.34), inset 0 1px 0 #ffffff; }
 .button-small { min-height: 38px; padding: 0 16px; font-size: 13px; }
 
 .hero-section { width: min(100% - 48px, 1240px); min-height: 740px; margin: 0 auto; display: grid; grid-template-columns: 0.86fr 1.14fr; align-items: center; gap: 72px; padding: 88px 0 104px; }

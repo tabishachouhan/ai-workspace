@@ -18,7 +18,7 @@ export default function HeroBackground() {
         position: "absolute",
         inset: 0,
         overflow: "hidden",
-        background: "#fdfcfa",
+        background: "transparent",
         zIndex: 0,
         pointerEvents: "none",
       }}
@@ -27,7 +27,7 @@ export default function HeroBackground() {
         style={{
           position: "absolute",
           inset: -40,
-          backgroundImage: `linear-gradient(rgba(15,17,21,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(15,17,21,0.06) 1px, transparent 1px)`,
+          backgroundImage: `linear-gradient(var(--lmg-grid-line, rgba(255,255,255,0.045)) 1px, transparent 1px), linear-gradient(90deg, var(--lmg-grid-line, rgba(255,255,255,0.045)) 1px, transparent 1px)`,
           backgroundSize: "44px 44px",
           maskImage: "radial-gradient(80% 70% at 50% 30%, black 40%, transparent 100%)",
           WebkitMaskImage: "radial-gradient(80% 70% at 50% 30%, black 40%, transparent 100%)",

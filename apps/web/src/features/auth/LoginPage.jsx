@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { Eye, EyeOff, ShieldCheck, FileCheck, Search } from "lucide-react";
 import api from "../../lib/api";
 import { useAuth } from "./AuthContext";
+import ThemeToggle from "../theme/ThemeToggle";
 import "./auth.css";
 
 const GOOGLE_AUTH_URL = import.meta.env.VITE_API_URL
@@ -99,6 +100,9 @@ export default function LoginPage() {
       </aside>
 
       <div className="auth-form-side">
+        <div style={{ position: "absolute", top: 20, right: 24, zIndex: 5 }}>
+          <ThemeToggle />
+        </div>
         <motion.div
           className="auth-form"
           initial={reduce ? {} : { opacity: 0, y: 22 }}

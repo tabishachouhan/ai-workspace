@@ -4,6 +4,7 @@ import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } fro
 import { ArrowRight, Check, FileText, MessageSquareText, Quote, ShieldCheck, Sparkles, Upload } from "lucide-react";
 import "./landing.css";
 import HeroBackground from "./HeroBackground";
+import ThemeToggle from "../theme/ThemeToggle";
 
 const steps = [
   {
@@ -211,6 +212,7 @@ export default function LandingPage() {
 
   return (
     <main id="top" className="site-shell">
+      <HeroBackground />
       <nav className="nav-shell" aria-label="Main navigation">
         <Logo />
         <div className="nav-links">
@@ -219,13 +221,13 @@ export default function LandingPage() {
           <a href="/about">About</a>
         </div>
         <div className="nav-actions">
+          <ThemeToggle />
           <Link to="/login" className="text-link">Sign in</Link>
           <Link to="/register" className="lp-button button-small">Start for free <ArrowRight size={15} /></Link>
         </div>
       </nav>
 
       <section className="hero-section">
-        <HeroBackground />
         
         <motion.div
           className="hero-copy"

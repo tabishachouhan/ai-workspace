@@ -47,8 +47,8 @@ export default function DashboardBackground() {
           position: "absolute",
           inset: 0,
           backgroundImage: `
-            linear-gradient(rgba(15, 17, 21, 0.08) 1px, transparent 1px),
-            linear-gradient(90deg, rgba(15, 17, 21, 0.08) 1px, transparent 1px)
+            linear-gradient(var(--lmg-grid-line, rgba(255, 255, 255, 0.04)) 1px, transparent 1px),
+            linear-gradient(90deg, var(--lmg-grid-line, rgba(255, 255, 255, 0.04)) 1px, transparent 1px)
           `,
           backgroundSize: "36px 36px",
           maskImage: "radial-gradient(ellipse 95% 85% at 50% 20%, black 55%, transparent 95%)",

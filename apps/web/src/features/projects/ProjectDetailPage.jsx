@@ -21,6 +21,7 @@ import {
 import { useDocuments, useUploadDocument, useDeleteDocument } from "../documents/useDocuments";
 import { useChat } from "../chat/useChat";
 import DashboardBackground from "./DashboardBackground";
+import ThemeToggle from "../theme/ThemeToggle";
 import "./workspace.css";
 
 const promptStarters = [
@@ -165,10 +166,13 @@ export default function ProjectDetailPage() {
         animate={{ opacity: 1, x: 0 }}
         transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
       >
-        <Link to="/dashboard" className="workspace-back">
-          <ArrowLeft size={13} />
-          <span>Back to projects</span>
-        </Link>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "26px" }}>
+          <Link to="/dashboard" className="workspace-back" style={{ marginBottom: 0 }}>
+            <ArrowLeft size={13} />
+            <span>Back to projects</span>
+          </Link>
+          <ThemeToggle />
+        </div>
 
         <p className="docs-kicker">YOUR SOURCES</p>
         <div className="docs-heading-row">
