@@ -35,6 +35,19 @@ export function useUploadDocument(projectId) {
   });
 }
 
+export function useReprocessDocument(projectId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (documentId) => {
+      const res = await api.post(`/documents/${documentId}/reprocess`);
+      return res.data.document;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["documents", projectId] });
+    },
+  });
+}
+
 export function useDeleteDocument(projectId) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -45,4 +58,9 @@ export function useDeleteDocument(projectId) {
       queryClient.invalidateQueries({ queryKey: ["documents", projectId] });
     },
   });
+}
+
+export async function fetchDocumentPreview(documentId) {
+  const res = await api.get(`/documents/${documentId}/preview`);
+  return res.data;
 }

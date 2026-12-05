@@ -16,9 +16,22 @@ import {
   Trash2,
   Download,
   Loader2,
-  CheckCircle2,
+  Eye,
+  RotateCcw,
+  RefreshCw,
+  ThumbsUp,
+  ThumbsDown,
+  MessageSquarePlus,
+  X,
+  AlertCircle,
 } from "lucide-react";
-import { useDocuments, useUploadDocument, useDeleteDocument } from "../documents/useDocuments";
+import {
+  useDocuments,
+  useUploadDocument,
+  useDeleteDocument,
+  useReprocessDocument,
+  fetchDocumentPreview,
+} from "../documents/useDocuments";
 import { useChat } from "../chat/useChat";
 import DashboardBackground from "./DashboardBackground";
 import ThemeToggle from "../theme/ThemeToggle";
@@ -59,13 +72,40 @@ function downloadBlob(content, mimeType, filename) {
 
 export default function ProjectDetailPage() {
   const { projectId } = useParams();
-  const { data: documents, isLoading } = useDocuments(projectId);
+  const {
+    data: documents,
+    isLoading,
+    isError: docsError,
+    refetch: refetchDocs,
+  } = useDocuments(projectId);
   const uploadDocument = useUploadDocument(projectId);
   const deleteDocument = useDeleteDocument(projectId);
-  const { queries, sendMessage, loading: chatLoading } = useChat(projectId);
+  const reprocessDocument = useReprocessDocument(projectId);
+  const {
+    sessions,
+    sessionId,
+    queries,
+    sendMessage,
+    loading: chatLoading,
+    historyLoading,
+    historyError,
+    reloadHistory,
+    selectSession,
+    startNewChat,
+    submitFeedback,
+  } = useChat(projectId);
+
   const [question, setQuestion] = useState("");
   const [exportFormat, setExportFormat] = useState("md");
+  const [replaceDocId, setReplaceDocId] = useState(null);
+  const [previewDoc, setPreviewDoc] = useState(null);
+  const [previewLoadingId, setPreviewLoadingId] = useState(null);
+  const [activeFeedbackId, setActiveFeedbackId] = useState(null);
+  const [feedbackNote, setFeedbackNote] = useState("");
+  const [expandedCitationKey, setExpandedCitationKey] = useState(null);
+
   const fileInputRef = useRef(null);
+  const replaceInputRef = useRef(null);
   const searchInputRef = useRef(null);
   const prefersReducedMotion = useReducedMotion();
 
@@ -79,11 +119,47 @@ export default function ProjectDetailPage() {
     e.target.value = "";
   }
 
+  async function handleReplaceSelect(e) {
+    const file = e.target.files?.[0];
+    const targetId = replaceDocId;
+    e.target.value = "";
+    setReplaceDocId(null);
+    if (!file || !targetId) return;
+
+    try {
+      await deleteDocument.mutateAsync(targetId);
+      await uploadDocument.mutateAsync(file);
+      toast.success("Document re-uploaded and indexing...");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Re-upload failed");
+    }
+  }
+
+  function handleReprocess(documentId) {
+    reprocessDocument.mutate(documentId, {
+      onSuccess: () => toast.success("Re-indexing document..."),
+      onError: (err) => toast.error(err.response?.data?.error || "Failed to re-index"),
+    });
+  }
+
   function handleDelete(documentId) {
     deleteDocument.mutate(documentId, {
       onSuccess: () => toast.success("Document removed"),
       onError: () => toast.error("Failed to delete document"),
     });
+  }
+
+  async function handleOpenPreview(documentId, pageNumber = null) {
+    setPreviewLoadingId(documentId);
+    try {
+      const data = await fetchDocumentPreview(documentId);
+      const urlWithPage = pageNumber ? `${data.url}#page=${pageNumber}` : data.url;
+      setPreviewDoc({ ...data, url: urlWithPage, pageNumber });
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not load document preview");
+    } finally {
+      setPreviewLoadingId(null);
+    }
   }
 
   function handleAsk(e) {
@@ -101,6 +177,34 @@ export default function ProjectDetailPage() {
   function handleCopy(text) {
     navigator.clipboard.writeText(text);
     toast.success("Briefing copied to clipboard");
+  }
+
+  async function handleHelpfulFeedback(messageId, helpful) {
+    if (!messageId) return;
+    if (helpful) {
+      try {
+        await submitFeedback(messageId, { helpful: true });
+        if (activeFeedbackId === messageId) setActiveFeedbackId(null);
+        toast.success("Thanks for your feedback");
+      } catch {
+        toast.error("Failed to save feedback");
+      }
+      return;
+    }
+    setActiveFeedbackId((prev) => (prev === messageId ? null : messageId));
+    setFeedbackNote("");
+  }
+
+  async function handleSubmitNegativeFeedback(e, messageId) {
+    e.preventDefault();
+    try {
+      await submitFeedback(messageId, { helpful: false, note: feedbackNote });
+      setActiveFeedbackId(null);
+      setFeedbackNote("");
+      toast.success("Feedback recorded");
+    } catch {
+      toast.error("Failed to save feedback");
+    }
   }
 
   function buildFindingsHtml() {
@@ -157,7 +261,6 @@ export default function ProjectDetailPage() {
 
   return (
     <div className="workspace-page">
-      {/* Living background with drifting aurora gradients & sweeping laser scan */}
       <DashboardBackground />
 
       <motion.aside
@@ -187,6 +290,13 @@ export default function ProjectDetailPage() {
           onChange={handleFileSelect}
           style={{ display: "none" }}
         />
+        <input
+          ref={replaceInputRef}
+          type="file"
+          accept=".pdf"
+          onChange={handleReplaceSelect}
+          style={{ display: "none" }}
+        />
 
         <button
           type="button"
@@ -207,7 +317,31 @@ export default function ProjectDetailPage() {
           </div>
         </button>
 
-        {!isLoading && !hasDocs && (
+        {isLoading && (
+          <div className="doc-skeleton-list" aria-hidden="true">
+            {[1, 2].map((n) => (
+              <div className="doc-card doc-skeleton" key={n}>
+                <div className="doc-card-badge" />
+                <div className="doc-card-info">
+                  <div className="skeleton-line" style={{ width: "70%" }} />
+                  <div className="skeleton-line" style={{ width: "40%", marginTop: 6 }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {docsError && (
+          <div className="inline-error-banner">
+            <AlertCircle size={15} />
+            <span>Could not load documents.</span>
+            <button type="button" onClick={() => refetchDocs()}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!isLoading && !docsError && !hasDocs && (
           <div className="upload-empty-hint">
             <Upload size={22} />
             <span>Upload a PDF to ground your AI answers in verified source pages.</span>
@@ -234,16 +368,59 @@ export default function ProjectDetailPage() {
                 </span>
                 <span className="doc-card-type">PDF</span>
               </div>
+              {doc.parseStatus === "FAILED" && doc.parseError && (
+                <p className="doc-parse-error" title={doc.parseError}>
+                  {doc.parseError}
+                </p>
+              )}
             </div>
-            <button
-              type="button"
-              className="doc-delete"
-              onClick={() => handleDelete(doc.id)}
-              aria-label="Delete document"
-              title="Delete source"
-            >
-              <Trash2 size={14} />
-            </button>
+            <div className="doc-card-actions">
+              <button
+                type="button"
+                className="doc-action-btn"
+                onClick={() => handleOpenPreview(doc.id)}
+                disabled={previewLoadingId === doc.id}
+                aria-label="Preview document"
+                title="Preview PDF"
+              >
+                {previewLoadingId === doc.id ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <Eye size={14} />
+                )}
+              </button>
+              <button
+                type="button"
+                className="doc-action-btn"
+                onClick={() => handleReprocess(doc.id)}
+                disabled={reprocessDocument.isPending}
+                aria-label="Re-index document"
+                title="Re-index PDF"
+              >
+                <RotateCcw size={13} />
+              </button>
+              <button
+                type="button"
+                className="doc-action-btn"
+                onClick={() => {
+                  setReplaceDocId(doc.id);
+                  replaceInputRef.current?.click();
+                }}
+                aria-label="Re-upload document"
+                title="Replace / Re-upload PDF"
+              >
+                <RefreshCw size={13} />
+              </button>
+              <button
+                type="button"
+                className="doc-delete"
+                onClick={() => handleDelete(doc.id)}
+                aria-label="Delete document"
+                title="Delete source"
+              >
+                <Trash2 size={14} />
+              </button>
+            </div>
           </div>
         ))}
 
@@ -251,7 +428,7 @@ export default function ProjectDetailPage() {
           <Sparkles size={16} />
           <div>
             <b>Clear answers, with receipts.</b>
-            <span>Every finding stays strictly grounded in the indexed source documents you provide.</span>
+            <span>Every finding stays strictly grounded in the indexed source pages you provide.</span>
           </div>
         </div>
       </motion.aside>
@@ -307,6 +484,31 @@ export default function ProjectDetailPage() {
           </div>
         </div>
 
+        {/* Conversation History Switcher Bar */}
+        <div className="session-bar">
+          <div className="session-pills">
+            <button
+              type="button"
+              className={`session-pill ${sessionId === null ? "active" : ""}`}
+              onClick={startNewChat}
+            >
+              <MessageSquarePlus size={12} />
+              <span>New chat</span>
+            </button>
+            {sessions.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`session-pill ${sessionId === s.id ? "active" : ""}`}
+                onClick={() => selectSession(s.id)}
+                title={s.title}
+              >
+                <span>{s.title}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="chat-scroll">
           <form className="ask-bar" onSubmit={handleAsk}>
             <div className="ask-bar-input">
@@ -351,7 +553,24 @@ export default function ProjectDetailPage() {
             </button>
           </form>
 
-          {queries.length === 0 && !chatLoading && (
+          {historyLoading && queries.length === 0 && (
+            <div className="chat-thinking-card">
+              <Loader2 size={16} className="animate-spin" />
+              <p>Loading conversation history...</p>
+            </div>
+          )}
+
+          {historyError && (
+            <div className="inline-error-banner" style={{ marginBottom: 16 }}>
+              <AlertCircle size={15} />
+              <span>{historyError}</span>
+              <button type="button" onClick={reloadHistory}>
+                Retry
+              </button>
+            </div>
+          )}
+
+          {!historyLoading && queries.length === 0 && !chatLoading && (
             <div className="chat-empty">
               <div className="chat-empty-beacon">
                 <BookOpenCheck size={26} />
@@ -387,7 +606,7 @@ export default function ProjectDetailPage() {
           {queries.map((q, i) => (
             <motion.div
               className={`query-card ${q.isError ? "error" : ""}`}
-              key={i}
+              key={q.messageId || i}
               initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
@@ -405,6 +624,57 @@ export default function ProjectDetailPage() {
               </div>
               <h3 className="query-question">{q.question}</h3>
               <p className="query-answer">{q.answer}</p>
+
+              {/* Verified PDF Page Citations */}
+              {!q.isError && q.citations && q.citations.length > 0 && (
+                <div className="citations-block">
+                  <div className="citations-pills">
+                    {q.citations.map((cit, idx) => {
+                      const key = `${q.messageId || i}-${cit.id}`;
+                      const isExpanded = expandedCitationKey === key;
+                      return (
+                        <button
+                          key={cit.id || idx}
+                          type="button"
+                          className={`citation-pill ${isExpanded ? "active" : ""}`}
+                          onClick={() =>
+                            setExpandedCitationKey(isExpanded ? null : key)
+                          }
+                        >
+                          <span>
+                            [{cit.index || idx + 1}] {cit.filename}
+                            {cit.pageNumber ? ` · Page ${cit.pageNumber}` : ""}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {q.citations.map((cit) => {
+                    const key = `${q.messageId || i}-${cit.id}`;
+                    if (expandedCitationKey !== key) return null;
+                    return (
+                      <div className="citation-snippet-box" key={key}>
+                        <div className="citation-snippet-head">
+                          <strong>
+                            {cit.filename}
+                            {cit.pageNumber ? ` (Page ${cit.pageNumber})` : ""}
+                          </strong>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleOpenPreview(cit.documentId, cit.pageNumber)
+                            }
+                          >
+                            <Eye size={12} /> Open PDF page
+                          </button>
+                        </div>
+                        <p>“{cit.snippet}”</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
               {!q.isError && (
                 <div className="query-footer">
                   <span className="query-verified">
@@ -414,15 +684,58 @@ export default function ProjectDetailPage() {
                       {q.citedChunkIds.length === 1 ? "" : "s"}
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    className="query-copy"
-                    onClick={() => handleCopy(q.answer)}
-                  >
-                    <Copy size={13} />
-                    <span>Copy</span>
-                  </button>
+
+                  <div className="query-footer-actions">
+                    {q.messageId && (
+                      <div className="feedback-group">
+                        <button
+                          type="button"
+                          className={`feedback-btn ${
+                            q.feedbackHelpful === true ? "active-up" : ""
+                          }`}
+                          onClick={() => handleHelpfulFeedback(q.messageId, true)}
+                          aria-label="Helpful answer"
+                          title="Helpful"
+                        >
+                          <ThumbsUp size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className={`feedback-btn ${
+                            q.feedbackHelpful === false ? "active-down" : ""
+                          }`}
+                          onClick={() => handleHelpfulFeedback(q.messageId, false)}
+                          aria-label="Report inaccurate answer"
+                          title="Report inaccurate answer"
+                        >
+                          <ThumbsDown size={13} />
+                        </button>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="query-copy"
+                      onClick={() => handleCopy(q.answer)}
+                    >
+                      <Copy size={13} />
+                      <span>Copy</span>
+                    </button>
+                  </div>
                 </div>
+              )}
+
+              {q.messageId && activeFeedbackId === q.messageId && (
+                <form
+                  className="feedback-note-form"
+                  onSubmit={(e) => handleSubmitNegativeFeedback(e, q.messageId)}
+                >
+                  <input
+                    placeholder="What was inaccurate or missing? (optional)"
+                    value={feedbackNote}
+                    onChange={(e) => setFeedbackNote(e.target.value)}
+                  />
+                  <button type="submit">Submit</button>
+                </form>
               )}
             </motion.div>
           ))}
@@ -439,6 +752,46 @@ export default function ProjectDetailPage() {
           )}
         </div>
       </motion.section>
+
+      {/* PDF Document Preview Modal */}
+      {previewDoc && (
+        <div
+          className="preview-modal-backdrop"
+          onClick={() => setPreviewDoc(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Document preview"
+        >
+          <div
+            className="preview-modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="preview-modal-header">
+              <div>
+                <strong>{previewDoc.filename}</strong>
+                {previewDoc.pageNumber && (
+                  <span className="docs-count-pill" style={{ marginLeft: 8 }}>
+                    Page {previewDoc.pageNumber}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="preview-close-btn"
+                onClick={() => setPreviewDoc(null)}
+                aria-label="Close preview"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <iframe
+              src={previewDoc.url}
+              title={previewDoc.filename}
+              className="preview-iframe"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

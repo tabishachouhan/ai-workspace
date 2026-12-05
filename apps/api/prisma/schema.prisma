@@ -184,15 +184,17 @@ model ChatSession {
 }
 
 model ChatMessage {
-  id             String      @id @default(uuid())
-  sessionId      String
-  session        ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id              String      @id @default(uuid())
+  sessionId       String
+  session         ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
-  role           MessageRole
-  content        String
-  citedChunkIds  String[]    @default([]) // traceability: which chunks grounded this answer
+  role            MessageRole
+  content         String
+  citedChunkIds   String[]    @default([]) // traceability: which chunks grounded this answer
+  feedbackHelpful Boolean?
+  feedbackNote    String?
 
-  createdAt      DateTime    @default(now())
+  createdAt       DateTime    @default(now())
 
   @@index([sessionId])
 }

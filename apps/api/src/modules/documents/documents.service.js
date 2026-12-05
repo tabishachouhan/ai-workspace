@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma.js";
 import { supabase } from "../../lib/supabase.js";
 import { MIME_TO_DOCUMENT_TYPE } from "./document.constants.js";
 import { getParser } from "./parsers/index.js";
-import { chunkText } from "./chunker.js";
+import { chunkPages } from "./chunker.js";
 import { embedText } from "../../lib/embeddings.js";
 
 const BUCKET = "documents";
@@ -79,13 +79,41 @@ export async function deleteDocument(ownerId, documentId) {
   await prisma.document.delete({ where: { id: document.id } });
 }
 
+export async function getDocumentPreviewUrl(ownerId, documentId) {
+  const document = await getDocument(ownerId, documentId);
+  const { data, error } = await supabase.storage
+    .from(BUCKET)
+    .createSignedUrl(document.storageUrl, 300);
+
+  if (error || !data?.signedUrl) {
+    const err = new Error(`Failed to generate preview URL: ${error?.message || "Unknown error"}`);
+    err.statusCode = 502;
+    throw err;
+  }
+
+  return {
+    url: data.signedUrl,
+    filename: document.originalFilename,
+    type: document.type,
+  };
+}
+
+export async function prepareReprocess(ownerId, documentId) {
+  const document = await getDocument(ownerId, documentId);
+  await prisma.documentChunk.deleteMany({ where: { documentId: document.id } });
+  return prisma.document.update({
+    where: { id: document.id },
+    data: { parseStatus: "PENDING", parseError: null },
+  });
+}
+
 export async function parseDocument(documentId) {
   const document = await prisma.document.findUnique({ where: { id: documentId } });
   if (!document) return;
 
   await prisma.document.update({
     where: { id: documentId },
-    data: { parseStatus: "PROCESSING" },
+    data: { parseStatus: "PROCESSING", parseError: null },
   });
 
   try {
@@ -94,16 +122,21 @@ export async function parseDocument(documentId) {
 
     const buffer = Buffer.from(await data.arrayBuffer());
     const parser = getParser(document.type);
-    const text = await parser(buffer);
-    const chunks = chunkText(text);
+    const parsedPages = await parser(buffer);
+    const chunks = chunkPages(parsedPages);
+
+    await prisma.documentChunk.deleteMany({ where: { documentId } });
 
     for (const chunk of chunks) {
       const embedding = await embedText(chunk.content);
       const vectorLiteral = `[${embedding.join(",")}]`;
+      const metadataJson = JSON.stringify({
+        pageNumber: chunk.pageNumber ?? null,
+      });
 
       await prisma.$executeRaw`
-        INSERT INTO "DocumentChunk" (id, "documentId", content, "chunkIndex", embedding, "createdAt")
-        VALUES (gen_random_uuid(), ${documentId}, ${chunk.content}, ${chunk.chunkIndex}, ${vectorLiteral}::vector, now())
+        INSERT INTO "DocumentChunk" (id, "documentId", content, "chunkIndex", embedding, metadata, "createdAt")
+        VALUES (gen_random_uuid(), ${documentId}, ${chunk.content}, ${chunk.chunkIndex}, ${vectorLiteral}::vector, ${metadataJson}::jsonb, now())
       `;
     }
 

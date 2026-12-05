@@ -1,4 +1,12 @@
-import { uploadDocument, listDocuments, getDocument, deleteDocument, parseDocument } from "./documents.service.js";
+import {
+  uploadDocument,
+  listDocuments,
+  getDocument,
+  deleteDocument,
+  getDocumentPreviewUrl,
+  prepareReprocess,
+  parseDocument,
+} from "./documents.service.js";
 export async function upload(req, res, next) {
   try {
     if (!req.file) {
@@ -46,6 +54,28 @@ export async function remove(req, res, next) {
   try {
     await deleteDocument(req.user.id, req.params.id);
     res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function preview(req, res, next) {
+  try {
+    const result = await getDocumentPreviewUrl(req.user.id, req.params.id);
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function reprocess(req, res, next) {
+  try {
+    const document = await prepareReprocess(req.user.id, req.params.id);
+    res.status(202).json({ document });
+
+    parseDocument(document.id).catch((err) => {
+      console.error(`Failed to reprocess document ${document.id}:`, err.message);
+    });
   } catch (err) {
     next(err);
   }

@@ -1,8 +1,8 @@
 const CHUNK_SIZE_WORDS = 300;
 const CHUNK_OVERLAP_WORDS = 50;
 
-export function chunkText(text) {
-  const words = text.split(/\s+/).filter(Boolean);
+export function chunkText(text, pageNumber = null) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
 
   const chunks = [];
@@ -16,6 +16,7 @@ export function chunkText(text) {
     chunks.push({
       content: chunkWords.join(" "),
       chunkIndex: index,
+      pageNumber,
     });
 
     index += 1;
@@ -25,4 +26,30 @@ export function chunkText(text) {
   }
 
   return chunks;
+}
+
+export function chunkPages(pagesOrText) {
+  if (typeof pagesOrText === "string") {
+    return chunkText(pagesOrText, 1);
+  }
+
+  if (!Array.isArray(pagesOrText)) {
+    return [];
+  }
+
+  const allChunks = [];
+  let globalIndex = 0;
+
+  for (const page of pagesOrText) {
+    const pageChunks = chunkText(page.text, page.pageNumber);
+    for (const c of pageChunks) {
+      allChunks.push({
+        content: c.content,
+        chunkIndex: globalIndex++,
+        pageNumber: c.pageNumber,
+      });
+    }
+  }
+
+  return allChunks;
 }

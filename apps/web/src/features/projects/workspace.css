@@ -834,6 +834,321 @@
   }
   .panel-header-actions {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
+  }
+}
+
+/* Document Card Actions & Parse Error */
+.doc-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.doc-action-btn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--wp-muted-foreground);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: all 180ms ease;
+}
+.doc-action-btn:hover:not(:disabled) {
+  background: rgba(129, 140, 248, 0.16);
+  color: var(--wp-primary);
+}
+.doc-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.doc-parse-error {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #f87171;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Skeleton & Error Banners */
+.doc-skeleton-list {
+  display: grid;
+  gap: 8px;
+}
+.doc-skeleton {
+  opacity: 0.65;
+  pointer-events: none;
+}
+.skeleton-line {
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.28);
+}
+.inline-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.1);
+  color: #f87171;
+  font-size: 12.5px;
+}
+.inline-error-banner button {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  background: transparent;
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Conversation History Bar */
+.session-bar {
+  padding: 10px 28px;
+  border-bottom: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.02);
+  overflow-x: auto;
+}
+.session-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.session-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--wp-muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 180ms ease;
+}
+.session-pill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.session-pill.active,
+.session-pill:hover {
+  border-color: var(--wp-primary);
+  color: var(--wp-foreground);
+  background: rgba(129, 140, 248, 0.14);
+}
+
+/* Citations */
+.citations-block {
+  margin-top: 14px;
+}
+.citations-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.citation-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(129, 140, 248, 0.35);
+  background: rgba(129, 140, 248, 0.12);
+  color: var(--wp-primary);
+  font-family: var(--wp-font-mono);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+.citation-pill.active,
+.citation-pill:hover {
+  background: var(--wp-primary);
+  color: #ffffff;
+  border-color: var(--wp-primary);
+}
+.citation-snippet-box {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12.5px;
+}
+.citation-snippet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.citation-snippet-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--wp-border);
+  background: transparent;
+  color: var(--wp-primary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.citation-snippet-box p {
+  margin: 0;
+  color: var(--wp-muted-foreground);
+  line-height: 1.5;
+}
+
+/* Feedback Controls */
+.query-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.feedback-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.feedback-btn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--wp-border);
+  background: transparent;
+  color: var(--wp-muted-foreground);
+  cursor: pointer;
+  transition: all 160ms ease;
+}
+.feedback-btn:hover {
+  border-color: var(--wp-primary);
+  color: var(--wp-foreground);
+}
+.feedback-btn.active-up {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: #34d399;
+  color: #34d399;
+}
+.feedback-btn.active-down {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: #f87171;
+  color: #f87171;
+}
+.feedback-note-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.feedback-note-form input {
+  flex: 1;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--wp-foreground);
+  font-size: 12.5px;
+  outline: none;
+}
+.feedback-note-form button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--wp-border);
+  background: var(--wp-primary);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* PDF Preview Modal */
+.preview-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(5, 7, 12, 0.72);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.preview-modal-card {
+  width: min(960px, 100%);
+  height: min(86vh, 780px);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: #0d1018;
+  color: #f5f7fb;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
+}
+.preview-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+.preview-close-btn {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: #f5f7fb;
+  cursor: pointer;
+}
+.preview-iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #ffffff;
+}
+
+/* Mobile Polish */
+@media (max-width: 640px) {
+  .ask-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ask-kbd-hint {
+    display: none;
+  }
+  .ask-submit {
+    width: 100%;
+  }
+  .chat-scroll,
+  .workspace-panel-header,
+  .session-bar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .query-card {
+    padding: 16px;
+  }
+  .query-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
   }
 }

@@ -553,3 +553,12 @@ button.new-project-submit:disabled {
   .project-row { grid-template-columns: 48px minmax(180px, 1fr) 42px auto; }
   .project-updated { display: none; }
 }
+
+@media (max-width: 600px) {
+  .dashboard-main { padding: 32px 16px 56px; }
+  .new-project { grid-template-columns: 1fr; gap: 12px; padding: 16px; }
+  .new-project-icon { display: none; }
+  .new-project-submit { width: 100%; }
+  .project-row { grid-template-columns: 1fr auto; gap: 12px; }
+  .project-index { display: none; }
+}

@@ -21,7 +21,7 @@ import "./dashboard.css";
 
 export default function ProjectsPage() {
   const { user, logout } = useAuth();
-  const { data: projects, isLoading } = useProjects();
+  const { data: projects, isLoading, isError, refetch } = useProjects();
   const createProject = useCreateProject();
   const archiveProject = useArchiveProject();
   const [newName, setNewName] = useState("");
@@ -179,12 +179,35 @@ export default function ProjectsPage() {
         </motion.div>
 
         {isLoading && (
-          <p style={{ padding: "40px 0", color: "var(--dp-muted-foreground)" }}>
-            Loading...
-          </p>
+          <div style={{ display: "grid", gap: "12px", marginTop: "14px", position: "relative", zIndex: 2 }}>
+            {[1, 2, 3].map((n) => (
+              <div
+                key={n}
+                className="project-row"
+                style={{ opacity: 0.55, pointerEvents: "none" }}
+                aria-hidden="true"
+              >
+                <span className="project-index">--</span>
+                <div className="project-copy">
+                  <div style={{ height: 14, width: "42%", borderRadius: 6, background: "rgba(148,163,184,0.28)", marginBottom: 8 }} />
+                  <div style={{ height: 10, width: "28%", borderRadius: 6, background: "rgba(148,163,184,0.2)" }} />
+                </div>
+              </div>
+            ))}
+          </div>
         )}
 
-        {!isLoading && filtered.length === 0 && (
+        {isError && (
+          <div className="projects-empty" style={{ padding: "48px 20px" }}>
+            <h3>Could not load projects</h3>
+            <p style={{ marginBottom: "16px" }}>There was a problem connecting to the server.</p>
+            <button type="button" className="project-open" onClick={() => refetch()}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!isLoading && !isError && filtered.length === 0 && (
           <motion.div
             className="projects-empty"
             initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }}
