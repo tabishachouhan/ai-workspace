@@ -14,8 +14,28 @@ const app = express();
 app.set("trust proxy", 1);
 
 
+const allowedOrigins = (env.clientUrl || "")
+  .split(",")
+  .map((u) => u.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
 app.use(helmet());
-app.use(cors({ origin: env.clientUrl, credentials: true }));
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true);
+      const cleanOrigin = origin.replace(/\/+$/, "");
+      if (
+        allowedOrigins.includes(cleanOrigin) ||
+        /^https:\/\/ai-workspace(-[a-z0-9-]+)?\.vercel\.app$/i.test(cleanOrigin)
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
 app.use(passport.initialize());
 app.use("/api", documentRoutes);
