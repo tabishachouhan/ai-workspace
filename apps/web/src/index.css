@@ -201,6 +201,7 @@ body {
 [data-theme="light"] .site-shell,
 [data-theme="light"] .dashboard-page,
 [data-theme="light"] .workspace-page,
+[data-theme="light"] .workspace-shell,
 [data-theme="light"] .about-page {
   background:
     radial-gradient(900px 520px at 15% 10%, rgba(244, 114, 182, 0.14), transparent 62%),
@@ -307,6 +308,10 @@ body {
 [data-theme="light"] .new-project,
 [data-theme="light"] .project-row,
 [data-theme="light"] .workspace-panel,
+[data-theme="light"] .workspace-3pane .workspace-sidebar,
+[data-theme="light"] .workspace-viewer-pane,
+[data-theme="light"] .workspace-chat-dock,
+[data-theme="light"] .assistant-msg-card,
 [data-theme="light"] .upload-dropzone,
 [data-theme="light"] .doc-card,
 [data-theme="light"] .chat-step-card,
@@ -316,6 +321,7 @@ body {
 [data-theme="light"] .skill-pill,
 [data-theme="light"] .auth-form,
 [data-theme="light"] .ask-bar-input,
+[data-theme="light"] .chat-composer input,
 [data-theme="light"] .export-select,
 [data-theme="light"] .export-button,
 [data-theme="light"] .workspace-back,
@@ -358,8 +364,14 @@ body {
 [data-theme="light"] .dashboard-header h1,
 [data-theme="light"] .auth-form h2,
 [data-theme="light"] .auth-form label,
-[data-theme="light"] .about-card h3 {
+[data-theme="light"] .about-card h3,
+[data-theme="light"] .md-body,
+[data-theme="light"] .viewer-title,
+[data-theme="light"] .chat-dock-header h2 {
   color: var(--lmg-text);
+}
+[data-theme="light"] .md-citation-tag {
+  color: #4f46e5;
 }
 
 [data-theme="light"] .docs-count-pill,

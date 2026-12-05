@@ -62,7 +62,7 @@ ${context}
 
 Question: ${question}
 
-Answer concisely and accurately, and cite sources inline like [1], [2] (with page numbers when available).`;
+Answer clearly using clean Markdown formatting: use **bold** for key names, terms, and metrics, and use concise bullet lists where appropriate. Cite sources inline like [1] or [1, Page 2] where relevant.`;
 }
 
 export async function askQuestion(ownerId, projectId, { question, sessionId }) {

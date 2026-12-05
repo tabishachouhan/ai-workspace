@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import toast from "react-hot-toast";
@@ -7,23 +7,20 @@ import {
   Upload,
   FileText,
   BookOpenCheck,
-  Search,
-  ArrowRight,
+  Send,
   Sparkles,
   ShieldCheck,
   Copy,
-  Quote,
   Trash2,
   Download,
   Loader2,
-  Eye,
   RotateCcw,
   RefreshCw,
   ThumbsUp,
   ThumbsDown,
   MessageSquarePlus,
-  X,
   AlertCircle,
+  ExternalLink,
 } from "lucide-react";
 import {
   useDocuments,
@@ -33,6 +30,7 @@ import {
   fetchDocumentPreview,
 } from "../documents/useDocuments";
 import { useChat } from "../chat/useChat";
+import MarkdownRenderer from "../chat/MarkdownRenderer";
 import DashboardBackground from "./DashboardBackground";
 import ThemeToggle from "../theme/ThemeToggle";
 import "./workspace.css";
@@ -41,20 +39,20 @@ const promptStarters = [
   {
     number: "01",
     title: "Executive Summary",
-    description: "Synthesize the core findings, objectives, and conclusions.",
-    prompt: "Provide an executive summary of this document with key takeaways and conclusions.",
+    description: "Synthesize key findings, roles, and conclusions.",
+    prompt: "Provide an executive summary of this document with key takeaways in bullet points.",
   },
   {
     number: "02",
-    title: "Qualifications & Achievements",
-    description: "Extract highlighted skills, credentials, and track record.",
-    prompt: "What are the primary qualifications, achievements, and core competencies highlighted in this document?",
+    title: "Qualifications & Skills",
+    description: "Extract highlighted credentials and track record.",
+    prompt: "What are the primary qualifications, skills, and achievements highlighted in this document?",
   },
   {
     number: "03",
-    title: "Key Metrics & Timeline",
-    description: "Identify all quantifiable data points, numbers, and dates.",
-    prompt: "Extract all specific metrics, numbers, measurable results, and key dates mentioned in this document.",
+    title: "Key Metrics & Dates",
+    description: "Identify quantifiable data points and timelines.",
+    prompt: "Extract all specific metrics, numbers, and key dates mentioned in this document.",
   },
 ];
 
@@ -68,6 +66,13 @@ function downloadBlob(content, mimeType, filename) {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return "—";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export default function ProjectDetailPage() {
@@ -98,8 +103,10 @@ export default function ProjectDetailPage() {
   const [question, setQuestion] = useState("");
   const [exportFormat, setExportFormat] = useState("md");
   const [replaceDocId, setReplaceDocId] = useState(null);
-  const [previewDoc, setPreviewDoc] = useState(null);
-  const [previewLoadingId, setPreviewLoadingId] = useState(null);
+  const [selectedDocId, setSelectedDocId] = useState(null);
+  const [viewerUrl, setViewerUrl] = useState(null);
+  const [viewerPage, setViewerPage] = useState(null);
+  const [viewerLoading, setViewerLoading] = useState(false);
   const [activeFeedbackId, setActiveFeedbackId] = useState(null);
   const [feedbackNote, setFeedbackNote] = useState("");
   const [expandedCitationKey, setExpandedCitationKey] = useState(null);
@@ -107,13 +114,53 @@ export default function ProjectDetailPage() {
   const fileInputRef = useRef(null);
   const replaceInputRef = useRef(null);
   const searchInputRef = useRef(null);
+  const chatEndRef = useRef(null);
   const prefersReducedMotion = useReducedMotion();
+
+  const selectedDoc =
+    documents?.find((d) => d.id === selectedDocId) || documents?.[0] || null;
+
+  // Automatically load embedded PDF preview when selectedDoc changes
+  useEffect(() => {
+    let cancelled = false;
+    async function loadViewer() {
+      if (!selectedDoc) {
+        setViewerUrl(null);
+        return;
+      }
+      setViewerLoading(true);
+      try {
+        const data = await fetchDocumentPreview(selectedDoc.id);
+        if (!cancelled) {
+          const suffix = viewerPage ? `#page=${viewerPage}` : "";
+          setViewerUrl(`${data.url}${suffix}`);
+        }
+      } catch {
+        if (!cancelled) setViewerUrl(null);
+      } finally {
+        if (!cancelled) setViewerLoading(false);
+      }
+    }
+    loadViewer();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDoc?.id]);
+
+  // Scroll chat to bottom when new messages arrive
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [queries.length, chatLoading]);
 
   function handleFileSelect(e) {
     const file = e.target.files?.[0];
     if (!file) return;
     uploadDocument.mutate(file, {
-      onSuccess: () => toast.success("File uploaded, indexing sources..."),
+      onSuccess: (doc) => {
+        setSelectedDocId(doc.id);
+        setViewerPage(null);
+        toast.success("File uploaded, indexing sources...");
+      },
       onError: (err) => toast.error(err.response?.data?.error || "Upload failed"),
     });
     e.target.value = "";
@@ -128,7 +175,9 @@ export default function ProjectDetailPage() {
 
     try {
       await deleteDocument.mutateAsync(targetId);
-      await uploadDocument.mutateAsync(file);
+      const uploaded = await uploadDocument.mutateAsync(file);
+      setSelectedDocId(uploaded.id);
+      setViewerPage(null);
       toast.success("Document re-uploaded and indexing...");
     } catch (err) {
       toast.error(err.response?.data?.error || "Re-upload failed");
@@ -144,21 +193,28 @@ export default function ProjectDetailPage() {
 
   function handleDelete(documentId) {
     deleteDocument.mutate(documentId, {
-      onSuccess: () => toast.success("Document removed"),
+      onSuccess: () => {
+        if (selectedDocId === documentId) {
+          setSelectedDocId(null);
+          setViewerUrl(null);
+        }
+        toast.success("Document removed");
+      },
       onError: () => toast.error("Failed to delete document"),
     });
   }
 
-  async function handleOpenPreview(documentId, pageNumber = null) {
-    setPreviewLoadingId(documentId);
+  async function handleJumpToCitation(documentId, pageNumber) {
+    setSelectedDocId(documentId);
+    setViewerPage(pageNumber || null);
+    setViewerLoading(true);
     try {
       const data = await fetchDocumentPreview(documentId);
-      const urlWithPage = pageNumber ? `${data.url}#page=${pageNumber}` : data.url;
-      setPreviewDoc({ ...data, url: urlWithPage, pageNumber });
-    } catch (err) {
-      toast.error(err.response?.data?.error || "Could not load document preview");
+      setViewerUrl(pageNumber ? `${data.url}#page=${pageNumber}` : data.url);
+    } catch {
+      toast.error("Could not jump to PDF page");
     } finally {
-      setPreviewLoadingId(null);
+      setViewerLoading(false);
     }
   }
 
@@ -260,212 +316,285 @@ export default function ProjectDetailPage() {
   const allDone = hasDocs && documents.every((d) => d.parseStatus === "DONE");
 
   return (
-    <div className="workspace-page">
+    <div className="workspace-shell">
       <DashboardBackground />
 
-      <motion.aside
-        className="workspace-sidebar"
-        initial={prefersReducedMotion ? false : { opacity: 0, x: -16 }}
-        animate={{ opacity: 1, x: 0 }}
-        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", marginBottom: "26px" }}>
+      {/* Top Navigation Bar */}
+      <header className="workspace-topbar">
+        <div className="workspace-topbar-left">
           <Link to="/dashboard" className="workspace-back" style={{ marginBottom: 0 }}>
             <ArrowLeft size={13} />
-            <span>Back to projects</span>
+            <span>Projects</span>
           </Link>
-          <ThemeToggle />
+          <span className="workspace-title-chip">
+            <Sparkles size={13} />
+            <span>AI Workspace</span>
+          </span>
         </div>
 
-        <p className="docs-kicker">YOUR SOURCES</p>
-        <div className="docs-heading-row">
-          <h2 className="docs-heading">Documents</h2>
-          <span className="docs-count-pill">{documents?.length || 0} active</span>
-        </div>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".pdf"
-          onChange={handleFileSelect}
-          style={{ display: "none" }}
-        />
-        <input
-          ref={replaceInputRef}
-          type="file"
-          accept=".pdf"
-          onChange={handleReplaceSelect}
-          style={{ display: "none" }}
-        />
-
-        <button
-          type="button"
-          className="upload-dropzone"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={uploadDocument.isPending}
-        >
-          <div className="upload-dropzone-icon">
-            {uploadDocument.isPending ? (
-              <Loader2 size={18} className="animate-spin" />
-            ) : (
-              <Upload size={18} />
-            )}
-          </div>
-          <div className="upload-dropzone-text">
-            <b>{uploadDocument.isPending ? "Indexing PDF..." : "Upload source PDF"}</b>
-            <span>Drag and drop or browse files</span>
-          </div>
-        </button>
-
-        {isLoading && (
-          <div className="doc-skeleton-list" aria-hidden="true">
-            {[1, 2].map((n) => (
-              <div className="doc-card doc-skeleton" key={n}>
-                <div className="doc-card-badge" />
-                <div className="doc-card-info">
-                  <div className="skeleton-line" style={{ width: "70%" }} />
-                  <div className="skeleton-line" style={{ width: "40%", marginTop: 6 }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {docsError && (
-          <div className="inline-error-banner">
-            <AlertCircle size={15} />
-            <span>Could not load documents.</span>
-            <button type="button" onClick={() => refetchDocs()}>
-              Retry
+        <div className="workspace-topbar-right">
+          <div className="export-group">
+            <select
+              className="export-select"
+              value={exportFormat}
+              onChange={(e) => setExportFormat(e.target.value)}
+              aria-label="Export format"
+            >
+              <option value="md">Markdown (.md)</option>
+              <option value="txt">Plain Text (.txt)</option>
+              <option value="doc">Word (.doc)</option>
+              <option value="pdf">PDF Dossier</option>
+            </select>
+            <button
+              type="button"
+              className="export-button"
+              onClick={handleExport}
+              disabled={queries.length === 0}
+            >
+              <Download size={13} />
+              <span>Export</span>
             </button>
           </div>
-        )}
+          <ThemeToggle />
+        </div>
+      </header>
 
-        {!isLoading && !docsError && !hasDocs && (
-          <div className="upload-empty-hint">
-            <Upload size={22} />
-            <span>Upload a PDF to ground your AI answers in verified source pages.</span>
-          </div>
-        )}
-
-        {documents?.map((doc) => (
-          <div className="doc-card" key={doc.id}>
-            <div className="doc-card-badge">
-              <FileText size={17} />
+      {/* 3-Pane DocPilot Workspace Grid */}
+      <div className="workspace-3pane">
+        {/* LEFT PANE: Sources */}
+        <aside className="workspace-sidebar">
+          <div className="docs-heading-row" style={{ marginBottom: 14 }}>
+            <div>
+              <p className="docs-kicker">YOUR SOURCES</p>
+              <h2 className="docs-heading" style={{ fontSize: 28 }}>Documents</h2>
             </div>
-            <div className="doc-card-info">
-              <p className="doc-card-name" title={doc.originalFilename}>
-                {doc.originalFilename}
-              </p>
-              <div className="doc-card-meta">
-                <span className={`status-pill status-${doc.parseStatus}`}>
-                  <span className="status-dot" />
-                  {doc.parseStatus === "DONE"
-                    ? "Ready"
-                    : doc.parseStatus === "PROCESSING"
-                    ? "Indexing..."
-                    : doc.parseStatus}
-                </span>
-                <span className="doc-card-type">PDF</span>
-              </div>
-              {doc.parseStatus === "FAILED" && doc.parseError && (
-                <p className="doc-parse-error" title={doc.parseError}>
-                  {doc.parseError}
-                </p>
+            <span className="docs-count-pill">{documents?.length || 0} active</span>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf"
+            onChange={handleFileSelect}
+            style={{ display: "none" }}
+          />
+          <input
+            ref={replaceInputRef}
+            type="file"
+            accept=".pdf"
+            onChange={handleReplaceSelect}
+            style={{ display: "none" }}
+          />
+
+          <button
+            type="button"
+            className="upload-dropzone"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadDocument.isPending}
+          >
+            <div className="upload-dropzone-icon">
+              {uploadDocument.isPending ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : (
+                <Upload size={16} />
               )}
             </div>
-            <div className="doc-card-actions">
-              <button
-                type="button"
-                className="doc-action-btn"
-                onClick={() => handleOpenPreview(doc.id)}
-                disabled={previewLoadingId === doc.id}
-                aria-label="Preview document"
-                title="Preview PDF"
-              >
-                {previewLoadingId === doc.id ? (
-                  <Loader2 size={13} className="animate-spin" />
-                ) : (
-                  <Eye size={14} />
-                )}
-              </button>
-              <button
-                type="button"
-                className="doc-action-btn"
-                onClick={() => handleReprocess(doc.id)}
-                disabled={reprocessDocument.isPending}
-                aria-label="Re-index document"
-                title="Re-index PDF"
-              >
-                <RotateCcw size={13} />
-              </button>
-              <button
-                type="button"
-                className="doc-action-btn"
-                onClick={() => {
-                  setReplaceDocId(doc.id);
-                  replaceInputRef.current?.click();
-                }}
-                aria-label="Re-upload document"
-                title="Replace / Re-upload PDF"
-              >
-                <RefreshCw size={13} />
-              </button>
-              <button
-                type="button"
-                className="doc-delete"
-                onClick={() => handleDelete(doc.id)}
-                aria-label="Delete document"
-                title="Delete source"
-              >
-                <Trash2 size={14} />
+            <div className="upload-dropzone-text">
+              <b>{uploadDocument.isPending ? "Indexing PDF..." : "Upload source PDF"}</b>
+              <span>Browse PDF files</span>
+            </div>
+          </button>
+
+          {isLoading && (
+            <div className="doc-skeleton-list" aria-hidden="true">
+              {[1, 2].map((n) => (
+                <div className="doc-card doc-skeleton" key={n}>
+                  <div className="doc-card-badge" />
+                  <div className="doc-card-info">
+                    <div className="skeleton-line" style={{ width: "70%" }} />
+                    <div className="skeleton-line" style={{ width: "40%", marginTop: 6 }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {docsError && (
+            <div className="inline-error-banner">
+              <AlertCircle size={15} />
+              <span>Failed to load.</span>
+              <button type="button" onClick={() => refetchDocs()}>
+                Retry
               </button>
             </div>
-          </div>
-        ))}
+          )}
 
-        <div className="sidebar-note">
-          <Sparkles size={16} />
-          <div>
-            <b>Clear answers, with receipts.</b>
-            <span>Every finding stays strictly grounded in the indexed source pages you provide.</span>
-          </div>
-        </div>
-      </motion.aside>
+          {!isLoading && !docsError && !hasDocs && (
+            <div className="upload-empty-hint">
+              <Upload size={20} />
+              <span>Upload a PDF to preview and query it.</span>
+            </div>
+          )}
 
-      <motion.section
-        className="workspace-panel"
-        initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-      >
-        <div className="workspace-panel-header">
-          <div>
-            <p className="panel-kicker">ANALYSIS</p>
-            <h2>Document intelligence</h2>
+          <div className="doc-list-scroll">
+            {documents?.map((doc) => {
+              const isSelected = selectedDoc?.id === doc.id;
+              return (
+                <div
+                  className={`doc-card ${isSelected ? "selected" : ""}`}
+                  key={doc.id}
+                  onClick={() => {
+                    setSelectedDocId(doc.id);
+                    setViewerPage(null);
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      setSelectedDocId(doc.id);
+                      setViewerPage(null);
+                    }
+                  }}
+                >
+                  <div className="doc-card-badge">
+                    <FileText size={16} />
+                  </div>
+                  <div className="doc-card-info">
+                    <p className="doc-card-name" title={doc.originalFilename}>
+                      {doc.originalFilename}
+                    </p>
+                    <div className="doc-card-meta">
+                      <span className={`status-pill status-${doc.parseStatus}`}>
+                        <span className="status-dot" />
+                        {doc.parseStatus === "DONE"
+                          ? "Indexed"
+                          : doc.parseStatus === "PROCESSING"
+                          ? "Indexing..."
+                          : doc.parseStatus}
+                      </span>
+                    </div>
+                    {doc.parseStatus === "FAILED" && doc.parseError && (
+                      <p className="doc-parse-error" title={doc.parseError}>
+                        {doc.parseError}
+                      </p>
+                    )}
+                  </div>
+                  <div
+                    className="doc-card-actions"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      className="doc-action-btn"
+                      onClick={() => handleReprocess(doc.id)}
+                      disabled={reprocessDocument.isPending}
+                      aria-label="Re-index document"
+                      title="Re-index PDF"
+                    >
+                      <RotateCcw size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="doc-action-btn"
+                      onClick={() => {
+                        setReplaceDocId(doc.id);
+                        replaceInputRef.current?.click();
+                      }}
+                      aria-label="Re-upload document"
+                      title="Replace / Re-upload PDF"
+                    >
+                      <RefreshCw size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      className="doc-delete"
+                      onClick={() => handleDelete(doc.id)}
+                      aria-label="Delete document"
+                      title="Delete source"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-          <div className="panel-header-actions">
-            <div className="export-group">
-              <select
-                className="export-select"
-                value={exportFormat}
-                onChange={(e) => setExportFormat(e.target.value)}
-                aria-label="Export format"
-              >
-                <option value="md">Markdown (.md)</option>
-                <option value="txt">Plain Text (.txt)</option>
-                <option value="doc">Word (.doc)</option>
-                <option value="pdf">PDF Dossier</option>
-              </select>
-              <button
-                type="button"
+        </aside>
+
+        {/* CENTER PANE: Live PDF Viewer & Document Metadata */}
+        <section className="workspace-viewer-pane">
+          <div className="viewer-header">
+            <div style={{ minWidth: 0 }}>
+              <p className="panel-kicker">SOURCE VIEWER</p>
+              <h2 className="viewer-title">
+                {selectedDoc ? selectedDoc.originalFilename : "No source selected"}
+              </h2>
+            </div>
+            {viewerUrl && (
+              <a
+                href={viewerUrl}
+                target="_blank"
+                rel="noreferrer"
                 className="export-button"
-                onClick={handleExport}
-                disabled={queries.length === 0}
+                title="Open PDF in new tab"
               >
-                <Download size={13} />
-                <span>Export</span>
-              </button>
+                <ExternalLink size={13} />
+                <span>Open</span>
+              </a>
+            )}
+          </div>
+
+          <div className="viewer-frame-wrap">
+            {viewerLoading ? (
+              <div className="viewer-placeholder">
+                <Loader2 size={24} className="animate-spin" />
+                <p>Loading PDF preview...</p>
+              </div>
+            ) : viewerUrl ? (
+              <iframe
+                key={viewerUrl}
+                src={viewerUrl}
+                title={selectedDoc?.originalFilename || "PDF Preview"}
+                className="viewer-iframe"
+              />
+            ) : (
+              <div className="viewer-placeholder">
+                <FileText size={32} />
+                <p>Upload or select a PDF on the left to inspect its pages alongside AI answers.</p>
+              </div>
+            )}
+          </div>
+
+          {selectedDoc && (
+            <div className="doc-metadata-strip">
+              <div>
+                <span>SIZE</span>
+                <b>{formatBytes(selectedDoc.sizeBytes)}</b>
+              </div>
+              <div>
+                <span>TYPE</span>
+                <b>PDF</b>
+              </div>
+              <div>
+                <span>STATUS</span>
+                <b style={{ color: selectedDoc.parseStatus === "DONE" ? "var(--wp-mint)" : "inherit" }}>
+                  {selectedDoc.parseStatus === "DONE" ? "Indexed" : selectedDoc.parseStatus}
+                </b>
+              </div>
+              <div>
+                <span>UPLOADED</span>
+                <b>{new Date(selectedDoc.createdAt).toLocaleDateString()}</b>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* RIGHT PANE: Document Intelligence Chat Dock */}
+        <section className="workspace-chat-dock">
+          <div className="chat-dock-header">
+            <div>
+              <p className="panel-kicker">ASSISTANT</p>
+              <h2>Document Intelligence</h2>
             </div>
             <div className="panel-status-pill">
               <span
@@ -473,325 +602,260 @@ export default function ProjectDetailPage() {
                   allDone ? "done" : hasDocs ? "processing" : "idle"
                 }`}
               />
-              <span>
-                {allDone
-                  ? "Analysis complete"
-                  : hasDocs
-                  ? "Processing sources"
-                  : "Waiting for sources"}
-              </span>
+              <span>{allDone ? "Ready" : hasDocs ? "Indexing" : "Idle"}</span>
             </div>
           </div>
-        </div>
 
-        {/* Conversation History Switcher Bar */}
-        <div className="session-bar">
-          <div className="session-pills">
-            <button
-              type="button"
-              className={`session-pill ${sessionId === null ? "active" : ""}`}
-              onClick={startNewChat}
-            >
-              <MessageSquarePlus size={12} />
-              <span>New chat</span>
-            </button>
-            {sessions.map((s) => (
+          {/* Session History Bar */}
+          <div className="session-bar">
+            <div className="session-pills">
               <button
-                key={s.id}
                 type="button"
-                className={`session-pill ${sessionId === s.id ? "active" : ""}`}
-                onClick={() => selectSession(s.id)}
-                title={s.title}
+                className={`session-pill ${sessionId === null ? "active" : ""}`}
+                onClick={startNewChat}
               >
-                <span>{s.title}</span>
+                <MessageSquarePlus size={12} />
+                <span>New chat</span>
               </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="chat-scroll">
-          <form className="ask-bar" onSubmit={handleAsk}>
-            <div className="ask-bar-input">
-              <Search size={16} className="ask-search-icon" />
-              <input
-                ref={searchInputRef}
-                placeholder="Ask a question across your documents..."
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                disabled={chatLoading}
-              />
-              {question && (
+              {sessions.map((s) => (
                 <button
+                  key={s.id}
                   type="button"
-                  className="ask-clear-btn"
-                  onClick={() => setQuestion("")}
-                  aria-label="Clear input"
+                  className={`session-pill ${sessionId === s.id ? "active" : ""}`}
+                  onClick={() => selectSession(s.id)}
+                  title={s.title}
                 >
-                  ✕
+                  <span>{s.title}</span>
                 </button>
-              )}
-              <div className="ask-kbd-hint">
-                <span>↵ Enter</span>
-              </div>
+              ))}
             </div>
+          </div>
+
+          {/* Scrollable Chat Messages */}
+          <div className="chat-dock-scroll">
+            {historyLoading && queries.length === 0 && (
+              <div className="chat-thinking-card">
+                <Loader2 size={16} className="animate-spin" />
+                <p>Loading conversation history...</p>
+              </div>
+            )}
+
+            {historyError && (
+              <div className="inline-error-banner" style={{ marginBottom: 16 }}>
+                <AlertCircle size={15} />
+                <span>{historyError}</span>
+                <button type="button" onClick={reloadHistory}>
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {!historyLoading && queries.length === 0 && !chatLoading && (
+              <div className="chat-empty" style={{ padding: "18px 4px" }}>
+                <div className="chat-empty-beacon" style={{ width: 52, height: 52, marginBottom: 14 }}>
+                  <BookOpenCheck size={22} />
+                </div>
+                <h3 style={{ fontSize: 26 }}>Ask your sources.</h3>
+                <p style={{ fontSize: 13, marginBottom: 18 }}>
+                  Receive structured Markdown briefings with clickable page citations.
+                </p>
+                <div className="chat-step-list">
+                  {promptStarters.map((starter) => (
+                    <div
+                      className="chat-step-card"
+                      key={starter.number}
+                      onClick={() => handlePromptClick(starter.prompt)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => e.key === "Enter" && handlePromptClick(starter.prompt)}
+                    >
+                      <div className="chat-step-left">
+                        <span className="chat-step-badge">{starter.number}</span>
+                        <div className="chat-step-content">
+                          <b>{starter.title}</b>
+                          <span>{starter.description}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {queries.map((q, i) => (
+              <div className="chat-exchange" key={q.messageId || i}>
+                {/* Right-aligned User Question Bubble */}
+                <div className="user-msg-row">
+                  <div className="user-msg-bubble">
+                    <p>{q.question}</p>
+                  </div>
+                  <span className="msg-time">
+                    {q.timestamp.toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+
+                {/* Left-aligned Assistant Markdown Card */}
+                <motion.div
+                  className={`assistant-msg-card ${q.isError ? "error" : ""}`}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <div className="assistant-msg-head">
+                    <span className="assistant-avatar">
+                      <Sparkles size={12} />
+                    </span>
+                    <strong>AI Workspace Assistant</strong>
+                  </div>
+
+                  <div className="assistant-msg-content">
+                    <MarkdownRenderer content={q.answer} />
+                  </div>
+
+                  {!q.isError && q.citations && q.citations.length > 0 && (
+                    <div className="citations-block">
+                      <p className="citations-heading">Citations</p>
+                      <div className="citations-pills">
+                        {q.citations.map((cit, idx) => {
+                          const key = `${q.messageId || i}-${cit.id}`;
+                          const isExpanded = expandedCitationKey === key;
+                          return (
+                            <button
+                              key={cit.id || idx}
+                              type="button"
+                              className={`citation-pill ${isExpanded ? "active" : ""}`}
+                              onClick={() => {
+                                setExpandedCitationKey(isExpanded ? null : key);
+                                if (cit.documentId) {
+                                  handleJumpToCitation(cit.documentId, cit.pageNumber);
+                                }
+                              }}
+                            >
+                              <span>
+                                [{cit.index || idx + 1}] {cit.filename}
+                                {cit.pageNumber ? ` · Page ${cit.pageNumber}` : ""}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {q.citations.map((cit) => {
+                        const key = `${q.messageId || i}-${cit.id}`;
+                        if (expandedCitationKey !== key) return null;
+                        return (
+                          <div className="citation-snippet-box" key={key}>
+                            <p>“{cit.snippet}”</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {!q.isError && (
+                    <div className="query-footer" style={{ marginTop: 12, paddingTop: 10 }}>
+                      <span className="query-verified" style={{ fontSize: 11.5 }}>
+                        <ShieldCheck size={13} />
+                        <span>
+                          {q.citedChunkIds.length} source{q.citedChunkIds.length === 1 ? "" : "s"}
+                        </span>
+                      </span>
+
+                      <div className="query-footer-actions">
+                        {q.messageId && (
+                          <div className="feedback-group">
+                            <button
+                              type="button"
+                              className={`feedback-btn ${
+                                q.feedbackHelpful === true ? "active-up" : ""
+                              }`}
+                              onClick={() => handleHelpfulFeedback(q.messageId, true)}
+                              aria-label="Helpful answer"
+                              title="Helpful"
+                            >
+                              <ThumbsUp size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              className={`feedback-btn ${
+                                q.feedbackHelpful === false ? "active-down" : ""
+                              }`}
+                              onClick={() => handleHelpfulFeedback(q.messageId, false)}
+                              aria-label="Report inaccurate answer"
+                              title="Report inaccurate answer"
+                            >
+                              <ThumbsDown size={12} />
+                            </button>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          className="query-copy"
+                          onClick={() => handleCopy(q.answer)}
+                        >
+                          <Copy size={12} />
+                          <span>Copy</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {q.messageId && activeFeedbackId === q.messageId && (
+                    <form
+                      className="feedback-note-form"
+                      onSubmit={(e) => handleSubmitNegativeFeedback(e, q.messageId)}
+                    >
+                      <input
+                        placeholder="What was inaccurate? (optional)"
+                        value={feedbackNote}
+                        onChange={(e) => setFeedbackNote(e.target.value)}
+                      />
+                      <button type="submit">Submit</button>
+                    </form>
+                  )}
+                </motion.div>
+              </div>
+            ))}
+
+            {chatLoading && (
+              <div className="chat-thinking-card">
+                <div className="thinking-beacon">
+                  <span />
+                  <span />
+                  <span />
+                </div>
+                <p>Synthesizing cited briefing...</p>
+              </div>
+            )}
+            <div ref={chatEndRef} />
+          </div>
+
+          {/* Bottom-Docked Message Composer */}
+          <form className="chat-composer" onSubmit={handleAsk}>
+            <input
+              ref={searchInputRef}
+              placeholder="Type a message..."
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              disabled={chatLoading}
+            />
             <button
               type="submit"
-              className="ask-submit"
+              className="composer-send-btn ask-submit"
               disabled={chatLoading || !question.trim()}
+              aria-label="Send message"
             >
               {chatLoading ? (
-                <>
-                  <Loader2 size={15} className="animate-spin" />
-                  <span>Analyzing...</span>
-                </>
+                <Loader2 size={15} className="animate-spin" />
               ) : (
-                <>
-                  <span>Analyze</span>
-                  <ArrowRight size={14} className="ask-submit-arrow" />
-                </>
+                <Send size={15} />
               )}
             </button>
           </form>
-
-          {historyLoading && queries.length === 0 && (
-            <div className="chat-thinking-card">
-              <Loader2 size={16} className="animate-spin" />
-              <p>Loading conversation history...</p>
-            </div>
-          )}
-
-          {historyError && (
-            <div className="inline-error-banner" style={{ marginBottom: 16 }}>
-              <AlertCircle size={15} />
-              <span>{historyError}</span>
-              <button type="button" onClick={reloadHistory}>
-                Retry
-              </button>
-            </div>
-          )}
-
-          {!historyLoading && queries.length === 0 && !chatLoading && (
-            <div className="chat-empty">
-              <div className="chat-empty-beacon">
-                <BookOpenCheck size={26} />
-              </div>
-              <h3>Your research desk is ready.</h3>
-              <p>
-                Bring in a source, ask a question, and receive a cited briefing, never a guess. Click any prompt below to get started.
-              </p>
-              <div className="chat-step-list">
-                {promptStarters.map((starter) => (
-                  <div
-                    className="chat-step-card"
-                    key={starter.number}
-                    onClick={() => handlePromptClick(starter.prompt)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => e.key === "Enter" && handlePromptClick(starter.prompt)}
-                  >
-                    <div className="chat-step-left">
-                      <span className="chat-step-badge">{starter.number}</span>
-                      <div className="chat-step-content">
-                        <b>{starter.title}</b>
-                        <span>{starter.description}</span>
-                      </div>
-                    </div>
-                    <ArrowRight size={15} className="chat-step-arrow" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {queries.map((q, i) => (
-            <motion.div
-              className={`query-card ${q.isError ? "error" : ""}`}
-              key={q.messageId || i}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-            >
-              <div className="query-label-row">
-                <span className="query-label">
-                  <Quote size={11} /> QUERY #{String(i + 1).padStart(2, "0")}
-                </span>
-                <span className="query-time">
-                  {q.timestamp.toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-              </div>
-              <h3 className="query-question">{q.question}</h3>
-              <p className="query-answer">{q.answer}</p>
-
-              {/* Verified PDF Page Citations */}
-              {!q.isError && q.citations && q.citations.length > 0 && (
-                <div className="citations-block">
-                  <div className="citations-pills">
-                    {q.citations.map((cit, idx) => {
-                      const key = `${q.messageId || i}-${cit.id}`;
-                      const isExpanded = expandedCitationKey === key;
-                      return (
-                        <button
-                          key={cit.id || idx}
-                          type="button"
-                          className={`citation-pill ${isExpanded ? "active" : ""}`}
-                          onClick={() =>
-                            setExpandedCitationKey(isExpanded ? null : key)
-                          }
-                        >
-                          <span>
-                            [{cit.index || idx + 1}] {cit.filename}
-                            {cit.pageNumber ? ` · Page ${cit.pageNumber}` : ""}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {q.citations.map((cit) => {
-                    const key = `${q.messageId || i}-${cit.id}`;
-                    if (expandedCitationKey !== key) return null;
-                    return (
-                      <div className="citation-snippet-box" key={key}>
-                        <div className="citation-snippet-head">
-                          <strong>
-                            {cit.filename}
-                            {cit.pageNumber ? ` (Page ${cit.pageNumber})` : ""}
-                          </strong>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleOpenPreview(cit.documentId, cit.pageNumber)
-                            }
-                          >
-                            <Eye size={12} /> Open PDF page
-                          </button>
-                        </div>
-                        <p>“{cit.snippet}”</p>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {!q.isError && (
-                <div className="query-footer">
-                  <span className="query-verified">
-                    <ShieldCheck size={14} />
-                    <span>
-                      Verified against {q.citedChunkIds.length} source
-                      {q.citedChunkIds.length === 1 ? "" : "s"}
-                    </span>
-                  </span>
-
-                  <div className="query-footer-actions">
-                    {q.messageId && (
-                      <div className="feedback-group">
-                        <button
-                          type="button"
-                          className={`feedback-btn ${
-                            q.feedbackHelpful === true ? "active-up" : ""
-                          }`}
-                          onClick={() => handleHelpfulFeedback(q.messageId, true)}
-                          aria-label="Helpful answer"
-                          title="Helpful"
-                        >
-                          <ThumbsUp size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          className={`feedback-btn ${
-                            q.feedbackHelpful === false ? "active-down" : ""
-                          }`}
-                          onClick={() => handleHelpfulFeedback(q.messageId, false)}
-                          aria-label="Report inaccurate answer"
-                          title="Report inaccurate answer"
-                        >
-                          <ThumbsDown size={13} />
-                        </button>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      className="query-copy"
-                      onClick={() => handleCopy(q.answer)}
-                    >
-                      <Copy size={13} />
-                      <span>Copy</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {q.messageId && activeFeedbackId === q.messageId && (
-                <form
-                  className="feedback-note-form"
-                  onSubmit={(e) => handleSubmitNegativeFeedback(e, q.messageId)}
-                >
-                  <input
-                    placeholder="What was inaccurate or missing? (optional)"
-                    value={feedbackNote}
-                    onChange={(e) => setFeedbackNote(e.target.value)}
-                  />
-                  <button type="submit">Submit</button>
-                </form>
-              )}
-            </motion.div>
-          ))}
-
-          {chatLoading && (
-            <div className="chat-thinking-card">
-              <div className="thinking-beacon">
-                <span />
-                <span />
-                <span />
-              </div>
-              <p>Synthesizing cited answer across your indexed sources...</p>
-            </div>
-          )}
-        </div>
-      </motion.section>
-
-      {/* PDF Document Preview Modal */}
-      {previewDoc && (
-        <div
-          className="preview-modal-backdrop"
-          onClick={() => setPreviewDoc(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Document preview"
-        >
-          <div
-            className="preview-modal-card"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="preview-modal-header">
-              <div>
-                <strong>{previewDoc.filename}</strong>
-                {previewDoc.pageNumber && (
-                  <span className="docs-count-pill" style={{ marginLeft: 8 }}>
-                    Page {previewDoc.pageNumber}
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                className="preview-close-btn"
-                onClick={() => setPreviewDoc(null)}
-                aria-label="Close preview"
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <iframe
-              src={previewDoc.url}
-              title={previewDoc.filename}
-              className="preview-iframe"
-            />
-          </div>
-        </div>
-      )}
+        </section>
+      </div>
     </div>
   );
 }
