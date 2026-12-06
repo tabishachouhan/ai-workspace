@@ -553,142 +553,144 @@ export default function ProjectDetailPage() {
                     }
                   }}
                 >
-                  <div className="doc-card-badge">
-                    <FileText size={16} />
-                  </div>
+                  <div className="doc-card-top">
+                    <div className="doc-card-badge">
+                      <FileText size={16} />
+                    </div>
 
-                  <div className="doc-card-info">
-                    {renamingDocId === doc.id ? (
-                      <form
-                        className="inline-rename-form"
-                        onClick={(e) => e.stopPropagation()}
-                        onSubmit={(e) => handleSaveDocRename(e, doc.id)}
-                      >
-                        <input
-                          value={renameDocValue}
-                          onChange={(e) => setRenameDocValue(e.target.value)}
-                          autoFocus
-                        />
-                        <button type="submit" aria-label="Save name">
-                          <Check size={12} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setRenamingDocId(null)}
-                          aria-label="Cancel rename"
+                    <div className="doc-card-info">
+                      {renamingDocId === doc.id ? (
+                        <form
+                          className="inline-rename-form"
+                          onClick={(e) => e.stopPropagation()}
+                          onSubmit={(e) => handleSaveDocRename(e, doc.id)}
                         >
-                          <X size={12} />
-                        </button>
-                      </form>
-                    ) : (
-                      <p className="doc-card-name" title={doc.originalFilename}>
-                        {doc.originalFilename}
-                      </p>
-                    )}
-
-                    <div className="doc-card-meta">
-                      <span className={`status-pill status-${doc.parseStatus}`}>
-                        <span className="status-dot" />
-                        {doc.parseStatus === "DONE"
-                          ? "Indexed"
-                          : doc.parseStatus === "PROCESSING"
-                          ? pct !== null
-                            ? `Indexing ${pct}%`
-                            : "Indexing..."
-                          : doc.parseStatus}
-                      </span>
+                          <input
+                            value={renameDocValue}
+                            onChange={(e) => setRenameDocValue(e.target.value)}
+                            autoFocus
+                          />
+                          <button type="submit" aria-label="Save name">
+                            <Check size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRenamingDocId(null)}
+                            aria-label="Cancel rename"
+                          >
+                            <X size={12} />
+                          </button>
+                        </form>
+                      ) : (
+                        <p className="doc-card-name" title={doc.originalFilename}>
+                          {doc.originalFilename}
+                        </p>
+                      )}
                       <span className="doc-card-type">
                         {formatBytes(doc.sizeBytes)} ·{" "}
                         {new Date(doc.createdAt).toLocaleDateString()}
                       </span>
                     </div>
+                  </div>
 
-                    {(doc.parseStatus === "PROCESSING" || doc.parseStatus === "PENDING") && (
-                      <div className="progress-track" style={{ marginTop: 6 }}>
-                        <div
-                          className="progress-fill"
-                          style={{ width: `${pct !== null ? Math.max(10, pct) : 35}%` }}
-                        />
-                      </div>
-                    )}
+                  <div className="doc-card-bottom">
+                    <span className={`status-pill status-${doc.parseStatus}`}>
+                      <span className="status-dot" />
+                      {doc.parseStatus === "DONE"
+                        ? "Indexed"
+                        : doc.parseStatus === "PROCESSING"
+                        ? pct !== null
+                          ? `Indexing ${pct}%`
+                          : "Indexing..."
+                        : doc.parseStatus}
+                    </span>
 
-                    {doc.parseStatus === "FAILED" && (
-                      <p className="doc-parse-error" title={doc.parseError || "Processing failed"}>
-                        {doc.parseError || "Processing failed. Click Re-index or Re-upload."}
-                      </p>
-                    )}
-
-                    {confirmDeleteDocId === doc.id && (
-                      <div
-                        className="inline-confirm-bar"
-                        onClick={(e) => e.stopPropagation()}
+                    <div
+                      className="doc-card-actions"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className="doc-action-btn"
+                        onClick={() => {
+                          setRenamingDocId(doc.id);
+                          setRenameDocValue(doc.originalFilename);
+                        }}
+                        aria-label="Rename document"
+                        title="Rename PDF"
                       >
-                        <span>Delete this PDF?</span>
-                        <button
-                          type="button"
-                          className="confirm-yes"
-                          onClick={() => handleConfirmDeleteDoc(doc.id)}
-                        >
-                          Delete
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteDocId(null)}
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="doc-action-btn"
+                        onClick={() => handleReprocess(doc.id)}
+                        disabled={reprocessDocument.isPending}
+                        aria-label="Re-index document"
+                        title="Re-index PDF"
+                      >
+                        <RotateCcw size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="doc-action-btn"
+                        onClick={() => {
+                          setReplaceDocId(doc.id);
+                          replaceInputRef.current?.click();
+                        }}
+                        aria-label="Re-upload document"
+                        title="Replace / Re-upload PDF"
+                      >
+                        <RefreshCw size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="doc-delete"
+                        onClick={() => setConfirmDeleteDocId(doc.id)}
+                        aria-label="Delete document"
+                        title="Delete source"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
                   </div>
 
-                  <div
-                    className="doc-card-actions"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      className="doc-action-btn"
-                      onClick={() => {
-                        setRenamingDocId(doc.id);
-                        setRenameDocValue(doc.originalFilename);
-                      }}
-                      aria-label="Rename document"
-                      title="Rename PDF"
+                  {(doc.parseStatus === "PROCESSING" || doc.parseStatus === "PENDING") && (
+                    <div className="progress-track" style={{ marginTop: 4, marginBottom: 0 }}>
+                      <div
+                        className="progress-fill"
+                        style={{ width: `${pct !== null ? Math.max(10, pct) : 35}%` }}
+                      />
+                    </div>
+                  )}
+
+                  {doc.parseStatus === "FAILED" && (
+                    <p className="doc-parse-error" title={doc.parseError || "Processing failed"}>
+                      {doc.parseError || "Processing failed. Click Re-index or Re-upload."}
+                    </p>
+                  )}
+
+                  {confirmDeleteDocId === doc.id && (
+                    <div
+                      className="inline-confirm-bar"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <Pencil size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      className="doc-action-btn"
-                      onClick={() => handleReprocess(doc.id)}
-                      disabled={reprocessDocument.isPending}
-                      aria-label="Re-index document"
-                      title="Re-index PDF"
-                    >
-                      <RotateCcw size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      className="doc-action-btn"
-                      onClick={() => {
-                        setReplaceDocId(doc.id);
-                        replaceInputRef.current?.click();
-                      }}
-                      aria-label="Re-upload document"
-                      title="Replace / Re-upload PDF"
-                    >
-                      <RefreshCw size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      className="doc-delete"
-                      onClick={() => setConfirmDeleteDocId(doc.id)}
-                      aria-label="Delete document"
-                      title="Delete source"
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
+                      <span>Delete this PDF?</span>
+                      <button
+                        type="button"
+                        className="confirm-yes"
+                        onClick={() => handleConfirmDeleteDoc(doc.id)}
+                      >
+                        Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteDocId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}

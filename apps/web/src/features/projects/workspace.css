@@ -180,9 +180,9 @@
 /* Document Cards */
 .doc-card {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 13px 15px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 13px;
   margin-bottom: 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 12px;
@@ -191,6 +191,20 @@
   -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   transition: all 200ms ease;
+}
+.doc-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.doc-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wp-border);
 }
 .doc-card:hover {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(129, 140, 248, 0.08) 100%);
