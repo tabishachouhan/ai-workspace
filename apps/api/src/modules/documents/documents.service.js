@@ -7,6 +7,13 @@ import { chunkPages } from "./chunker.js";
 import { embedText } from "../../lib/embeddings.js";
 
 const BUCKET = "documents";
+const MAX_CHUNKS = 250;
+const indexingProgress = new Map();
+
+function attachProgress(doc) {
+  const progress = indexingProgress.get(doc.id);
+  return progress ? { ...doc, indexingProgress: progress } : doc;
+}
 
 function notFoundError() {
   const err = new Error("Document not found");
@@ -56,10 +63,11 @@ export async function uploadDocument({ ownerId, projectId, file }) {
 
 export async function listDocuments(ownerId, projectId) {
   await assertProjectOwnership(ownerId, projectId);
-  return prisma.document.findMany({
+  const docs = await prisma.document.findMany({
     where: { projectId },
     orderBy: { createdAt: "desc" },
   });
+  return docs.map(attachProgress);
 }
 
 export async function getDocument(ownerId, documentId) {
@@ -70,7 +78,22 @@ export async function getDocument(ownerId, documentId) {
   if (!document || document.project.ownerId !== ownerId) {
     throw notFoundError();
   }
-  return document;
+  return attachProgress(document);
+}
+
+export async function renameDocument(ownerId, documentId, originalFilename) {
+  const document = await getDocument(ownerId, documentId);
+  const cleanName = String(originalFilename || "").trim().slice(0, 180);
+  if (!cleanName) {
+    const err = new Error("Document name is required");
+    err.statusCode = 400;
+    throw err;
+  }
+  const updated = await prisma.document.update({
+    where: { id: document.id },
+    data: { originalFilename: cleanName },
+  });
+  return attachProgress(updated);
 }
 
 export async function deleteDocument(ownerId, documentId) {
@@ -115,6 +138,7 @@ export async function parseDocument(documentId) {
     where: { id: documentId },
     data: { parseStatus: "PROCESSING", parseError: null },
   });
+  indexingProgress.set(documentId, { stage: "Parsing PDF", processed: 0, total: 0 });
 
   try {
     const { data, error } = await supabase.storage.from(BUCKET).download(document.storageUrl);
@@ -123,11 +147,14 @@ export async function parseDocument(documentId) {
     const buffer = Buffer.from(await data.arrayBuffer());
     const parser = getParser(document.type);
     const parsedPages = await parser(buffer);
-    const chunks = chunkPages(parsedPages);
+    const allChunks = chunkPages(parsedPages);
+    const chunks = allChunks.slice(0, MAX_CHUNKS);
 
     await prisma.documentChunk.deleteMany({ where: { documentId } });
+    indexingProgress.set(documentId, { stage: "Indexing chunks", processed: 0, total: chunks.length });
 
-    for (const chunk of chunks) {
+    for (let i = 0; i < chunks.length; i++) {
+      const chunk = chunks[i];
       const embedding = await embedText(chunk.content);
       const vectorLiteral = `[${embedding.join(",")}]`;
       const metadataJson = JSON.stringify({
@@ -138,16 +165,25 @@ export async function parseDocument(documentId) {
         INSERT INTO "DocumentChunk" (id, "documentId", content, "chunkIndex", embedding, metadata, "createdAt")
         VALUES (gen_random_uuid(), ${documentId}, ${chunk.content}, ${chunk.chunkIndex}, ${vectorLiteral}::vector, ${metadataJson}::jsonb, now())
       `;
+
+      indexingProgress.set(documentId, {
+        stage: "Indexing chunks",
+        processed: i + 1,
+        total: chunks.length,
+      });
+      await new Promise((resolve) => setImmediate(resolve));
     }
 
     await prisma.document.update({
       where: { id: documentId },
       data: { parseStatus: "DONE" },
     });
+    indexingProgress.delete(documentId);
 
     return chunks;
     
   } catch (err) {
+    indexingProgress.delete(documentId);
     await prisma.document.update({
       where: { id: documentId },
       data: { parseStatus: "FAILED", parseError: err.message },

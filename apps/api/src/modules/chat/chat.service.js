@@ -4,7 +4,9 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { env } from "../../config/env.js";
 
 const genAI = new GoogleGenerativeAI(env.gemini.apiKey);
-const TOP_K = 5;
+const TOP_K = 8;
+const MAX_DISTANCE = 0.78;
+const GEMINI_TIMEOUT_MS = 30000;
 
 async function assertProjectOwnership(ownerId, projectId) {
   const project = await prisma.project.findUnique({ where: { id: projectId } });
@@ -18,18 +20,21 @@ async function assertProjectOwnership(ownerId, projectId) {
 async function findRelevantChunks(projectId, questionEmbedding) {
   const vectorLiteral = `[${questionEmbedding.join(",")}]`;
 
-  const chunks = await prisma.$queryRaw`
+  const rawChunks = await prisma.$queryRaw`
     SELECT dc.id, dc.content, dc."documentId", dc.metadata, d."originalFilename",
            dc.embedding <=> ${vectorLiteral}::vector AS distance
     FROM "DocumentChunk" dc
     JOIN "Document" d ON d.id = dc."documentId"
     WHERE d."projectId" = ${projectId}
+      AND d."parseStatus" = 'DONE'
       AND dc.embedding IS NOT NULL
     ORDER BY distance ASC
     LIMIT ${TOP_K}
   `;
 
-  return chunks;
+  // Filter out clearly irrelevant chunks while keeping at least the top 3 if any exist
+  const filtered = rawChunks.filter((c, idx) => idx < 3 || Number(c.distance) <= MAX_DISTANCE);
+  return filtered;
 }
 
 function formatCitation(chunk, index) {
@@ -44,10 +49,11 @@ function formatCitation(chunk, index) {
     filename: chunk.originalFilename || chunk.document?.originalFilename || "Document",
     pageNumber,
     snippet,
+    highlightText: text.slice(0, 120),
   };
 }
 
-function buildPrompt(question, chunks) {
+function buildPrompt(question, chunks, recentTurns = []) {
   const context = chunks
     .map((c, i) => {
       const page = c.metadata?.pageNumber ? `, Page ${c.metadata.pageNumber}` : "";
@@ -55,20 +61,60 @@ function buildPrompt(question, chunks) {
     })
     .join("\n\n");
 
-  return `You are answering questions using ONLY the context below, extracted from the user's own uploaded documents. If the answer isn't in the context, say so honestly - do not make anything up.
+  const historyBlock =
+    recentTurns.length > 0
+      ? `\nRecent Conversation Context:\n${recentTurns
+          .map((t) => `${t.role === "USER" ? "User" : "Assistant"}: ${t.content}`)
+          .join("\n")}\n`
+      : "";
 
-Context:
+  return `You are a careful document research assistant. Answer the user's question using ONLY the source excerpts below (and recent conversation context for resolving pronouns/follow-ups).
+Rules:
+1. If the answer is NOT present in the provided source excerpts, say clearly: "I couldn't find an answer to that in your uploaded documents." Do NOT guess or use outside knowledge.
+2. Format your answer in clean Markdown: use **bold** for key names, terms, and figures, and use bullet lists where appropriate.
+3. Cite supporting sources inline like [1] or [1, Page 2].
+${historyBlock}
+Source Excerpts:
 ${context}
 
-Question: ${question}
+Question: ${question}`;
+}
 
-Answer clearly using clean Markdown formatting: use **bold** for key names, terms, and metrics, and use concise bullet lists where appropriate. Cite sources inline like [1] or [1, Page 2] where relevant.`;
+async function generateWithTimeoutAndRetry(prompt, retries = 1) {
+  let lastError;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+    try {
+      const model = genAI.getGenerativeModel({ model: "gemini-3.6-flash" });
+      const result = await Promise.race([
+        model.generateContent(prompt, { signal: controller.signal }),
+        new Promise((_, reject) =>
+          controller.signal.addEventListener("abort", () =>
+            reject(Object.assign(new Error("AI request timed out. Please try again."), { statusCode: 504 }))
+          )
+        ),
+      ]);
+      clearTimeout(timer);
+      return result.response.text();
+    } catch (err) {
+      clearTimeout(timer);
+      lastError = err;
+      const isTransient = err.statusCode === 504 || err.status === 429 || err.status >= 500;
+      if (!isTransient || attempt === retries) break;
+      await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+    }
+  }
+  const wrapped = new Error(lastError?.message || "Failed to generate AI response");
+  wrapped.statusCode = lastError?.statusCode || 502;
+  throw wrapped;
 }
 
 export async function askQuestion(ownerId, projectId, { question, sessionId }) {
   await assertProjectOwnership(ownerId, projectId);
 
   let session;
+  let recentTurns = [];
   if (sessionId) {
     session = await prisma.chatSession.findUnique({ where: { id: sessionId } });
     if (!session || session.projectId !== projectId || session.userId !== ownerId) {
@@ -76,14 +122,26 @@ export async function askQuestion(ownerId, projectId, { question, sessionId }) {
       err.statusCode = 404;
       throw err;
     }
+    const prior = await prisma.chatMessage.findMany({
+      where: { sessionId: session.id },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    });
+    recentTurns = prior.reverse();
   } else {
     session = await prisma.chatSession.create({
-      data: { projectId, userId: ownerId },
+      data: { projectId, userId: ownerId, title: question.slice(0, 80) },
     });
   }
 
   await prisma.chatMessage.create({
     data: { sessionId: session.id, role: "USER", content: question },
+  });
+
+  // Check if project has any failed or processing documents
+  const projectDocs = await prisma.document.findMany({
+    where: { projectId },
+    select: { parseStatus: true },
   });
 
   const questionEmbedding = await embedText(question);
@@ -94,12 +152,20 @@ export async function askQuestion(ownerId, projectId, { question, sessionId }) {
   let citations = [];
 
   if (chunks.length === 0) {
-    answer = "I don't have any processed documents in this project yet to answer from.";
+    const hasFailed = projectDocs.some((d) => d.parseStatus === "FAILED");
+    const hasPending = projectDocs.some(
+      (d) => d.parseStatus === "PENDING" || d.parseStatus === "PROCESSING"
+    );
+    if (hasPending) {
+      answer = "Your documents are still indexing. Please wait a few seconds and try again.";
+    } else if (hasFailed && !projectDocs.some((d) => d.parseStatus === "DONE")) {
+      answer = "Document processing failed for the uploaded files. Please re-index or re-upload the PDF.";
+    } else {
+      answer = "I don't have any indexed document content in this project yet to answer from.";
+    }
   } else {
-    const prompt = buildPrompt(question, chunks);
-    const model = genAI.getGenerativeModel({ model: "gemini-3.6-flash" });
-    const result = await model.generateContent(prompt);
-    answer = result.response.text();
+    const prompt = buildPrompt(question, chunks, recentTurns);
+    answer = await generateWithTimeoutAndRetry(prompt, 1);
     citedChunkIds = chunks.map((c) => c.id);
     citations = chunks.map((c, i) => formatCitation(c, i));
   }
@@ -131,11 +197,7 @@ export async function getChatHistory(ownerId, projectId) {
   });
 
   const allChunkIds = Array.from(
-    new Set(
-      sessions.flatMap((s) =>
-        s.messages.flatMap((m) => m.citedChunkIds || [])
-      )
-    )
+    new Set(sessions.flatMap((s) => s.messages.flatMap((m) => m.citedChunkIds || [])))
   );
 
   const chunkMap = new Map();
@@ -186,10 +248,34 @@ export async function getChatHistory(ownerId, projectId) {
     return {
       id: session.id,
       createdAt: session.createdAt,
-      title: pairs[0]?.question || "Conversation",
+      title: session.title || pairs[0]?.question || "Conversation",
       queries: pairs,
     };
   });
+}
+
+export async function renameChatSession(ownerId, sessionId, title) {
+  const session = await prisma.chatSession.findUnique({ where: { id: sessionId } });
+  if (!session || session.userId !== ownerId) {
+    const err = new Error("Chat session not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  const updated = await prisma.chatSession.update({
+    where: { id: sessionId },
+    data: { title: title.trim() },
+  });
+  return { id: updated.id, title: updated.title };
+}
+
+export async function deleteChatSession(ownerId, sessionId) {
+  const session = await prisma.chatSession.findUnique({ where: { id: sessionId } });
+  if (!session || session.userId !== ownerId) {
+    const err = new Error("Chat session not found");
+    err.statusCode = 404;
+    throw err;
+  }
+  await prisma.chatSession.delete({ where: { id: sessionId } });
 }
 
 export async function submitMessageFeedback(ownerId, messageId, { helpful, note }) {

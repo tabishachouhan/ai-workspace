@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { askQuestionSchema, feedbackSchema } from "../src/modules/chat/chat.validation.js";
+import { askQuestionSchema, feedbackSchema, renameSessionSchema } from "../src/modules/chat/chat.validation.js";
 
 test("askQuestionSchema validates question and optional UUID sessionId", () => {
   assert.equal(askQuestionSchema.safeParse({ question: "Summary?" }).success, true);
@@ -25,4 +25,9 @@ test("feedbackSchema validates boolean helpful and optional note", () => {
     true
   );
   assert.equal(feedbackSchema.safeParse({ helpful: "yes" }).success, false);
+});
+
+test("renameSessionSchema requires non-empty title", () => {
+  assert.equal(renameSessionSchema.safeParse({ title: "Q3 Audit" }).success, true);
+  assert.equal(renameSessionSchema.safeParse({ title: "   " }).success, false);
 });

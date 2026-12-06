@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback } from "react";
+﻿import { useState, useEffect, useCallback, useRef } from "react";
 import api from "../../lib/api";
 
 export function useChat(projectId) {
@@ -8,6 +8,7 @@ export function useChat(projectId) {
   const [loading, setLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState(null);
+  const abortControllerRef = useRef(null);
 
   const loadHistory = useCallback(async () => {
     if (!projectId) return;
@@ -49,19 +50,42 @@ export function useChat(projectId) {
   }
 
   function startNewChat() {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setLoading(false);
+    }
     setSessionId(null);
     setQueries([]);
   }
 
+  function stopGenerating() {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+      setLoading(false);
+    }
+  }
+
   async function sendMessage(question) {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setLoading(true);
     const timestamp = new Date();
 
     try {
-      const res = await api.post(`/projects/${projectId}/chat`, {
-        question,
-        sessionId: sessionId ?? undefined,
-      });
+      const res = await api.post(
+        `/projects/${projectId}/chat`,
+        {
+          question,
+          sessionId: sessionId ?? undefined,
+        },
+        { signal: controller.signal }
+      );
 
       const newEntry = {
         messageId: res.data.messageId || null,
@@ -89,30 +113,63 @@ export function useChat(projectId) {
           {
             id: nextSessionId,
             createdAt: timestamp.toISOString(),
-            title: question,
+            title: question.slice(0, 80),
             queries: [newEntry],
           },
           ...prev,
         ];
       });
     } catch (err) {
+      const isCancelled = err.name === "CanceledError" || err.code === "ERR_CANCELED";
+      const errorMsg = isCancelled
+        ? "Generation stopped by user."
+        : err.response?.data?.error ||
+          (err.code === "ECONNABORTED"
+            ? "The AI request timed out. Please try again."
+            : "Failed to generate an answer. Please check your connection and retry.");
+
       setQueries((prev) => [
         ...prev,
         {
           messageId: null,
           question,
-          answer: err.response?.data?.error || "Sorry, something went wrong answering that.",
+          answer: errorMsg,
           citedChunkIds: [],
           citations: [],
           feedbackHelpful: null,
           feedbackNote: null,
           timestamp,
-          isError: true,
+          isError: !isCancelled,
         },
       ]);
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setLoading(false);
     }
+  }
+
+  async function renameSession(id, title) {
+    const res = await api.patch(`/chat/sessions/${id}`, { title });
+    setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: res.data.title } : s)));
+  }
+
+  async function deleteSession(id) {
+    await api.delete(`/chat/sessions/${id}`);
+    setSessions((prev) => {
+      const remaining = prev.filter((s) => s.id !== id);
+      if (sessionId === id) {
+        if (remaining.length > 0) {
+          setSessionId(remaining[0].id);
+          setQueries(remaining[0].queries);
+        } else {
+          setSessionId(null);
+          setQueries([]);
+        }
+      }
+      return remaining;
+    });
   }
 
   async function submitFeedback(messageId, { helpful, note }) {
@@ -128,9 +185,7 @@ export function useChat(projectId) {
         : q;
 
     setQueries((prev) => prev.map(updateEntry));
-    setSessions((prev) =>
-      prev.map((s) => ({ ...s, queries: s.queries.map(updateEntry) }))
-    );
+    setSessions((prev) => prev.map((s) => ({ ...s, queries: s.queries.map(updateEntry) })));
   }
 
   return {
@@ -138,12 +193,15 @@ export function useChat(projectId) {
     sessionId,
     queries,
     sendMessage,
+    stopGenerating,
     loading,
     historyLoading,
     historyError,
     reloadHistory: loadHistory,
     selectSession,
     startNewChat,
+    renameSession,
+    deleteSession,
     submitFeedback,
   };
 }

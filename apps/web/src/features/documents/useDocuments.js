@@ -1,4 +1,5 @@
-﻿import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+﻿import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "../../lib/api";
 
 export function useDocuments(projectId) {
@@ -20,13 +21,40 @@ export function useDocuments(projectId) {
 
 export function useUploadDocument(projectId) {
   const queryClient = useQueryClient();
-  return useMutation({
+  const [uploadProgress, setUploadProgress] = useState(0);
+
+  const mutation = useMutation({
     mutationFn: async (file) => {
+      setUploadProgress(0);
       const formData = new FormData();
       formData.append("file", file);
       const res = await api.post(`/projects/${projectId}/documents`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
+        onUploadProgress: (evt) => {
+          if (evt.total) {
+            setUploadProgress(Math.round((evt.loaded * 100) / evt.total));
+          }
+        },
       });
+      return res.data.document;
+    },
+    onSuccess: () => {
+      setUploadProgress(0);
+      queryClient.invalidateQueries({ queryKey: ["documents", projectId] });
+    },
+    onError: () => {
+      setUploadProgress(0);
+    },
+  });
+
+  return { ...mutation, uploadProgress };
+}
+
+export function useRenameDocument(projectId) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ documentId, name }) => {
+      const res = await api.patch(`/documents/${documentId}`, { name });
       return res.data.document;
     },
     onSuccess: () => {

@@ -2,6 +2,7 @@ import {
   uploadDocument,
   listDocuments,
   getDocument,
+  renameDocument,
   deleteDocument,
   getDocumentPreviewUrl,
   prepareReprocess,
@@ -44,6 +45,15 @@ export async function list(req, res, next) {
 export async function getOne(req, res, next) {
   try {
     const document = await getDocument(req.user.id, req.params.id);
+    res.status(200).json({ document });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function rename(req, res, next) {
+  try {
+    const document = await renameDocument(req.user.id, req.params.id, req.body?.name);
     res.status(200).json({ document });
   } catch (err) {
     next(err);

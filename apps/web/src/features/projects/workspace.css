@@ -1510,3 +1510,287 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* =========================================================
+   PDF.JS VIEWER, PROGRESS BARS & INLINE CONTROLS
+   ========================================================= */
+.pdfjs-wrapper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+.pdfjs-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.03);
+}
+.pdfjs-tool-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pdf-tool-btn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--wp-foreground);
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.pdf-tool-btn:hover:not(:disabled),
+.pdf-tool-btn.active {
+  border-color: var(--wp-primary);
+  background: rgba(129, 140, 248, 0.2);
+}
+.pdf-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.pdf-page-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--wp-font-mono);
+  font-size: 11px;
+  color: var(--wp-muted-foreground);
+}
+.pdf-page-form input {
+  width: 36px;
+  height: 26px;
+  text-align: center;
+  border-radius: 6px;
+  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--wp-foreground);
+  font-family: inherit;
+  font-size: 11px;
+  outline: none;
+}
+.pdf-zoom-label {
+  font-family: var(--wp-font-mono);
+  font-size: 11px;
+  min-width: 40px;
+  text-align: center;
+  color: var(--wp-muted-foreground);
+}
+
+.pdfjs-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--wp-border);
+  background: rgba(129, 140, 248, 0.08);
+}
+.pdfjs-search-bar input {
+  flex: 1;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--wp-foreground);
+  font-size: 12px;
+  outline: none;
+}
+.pdf-search-go {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 0;
+  background: var(--wp-primary);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pdf-search-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--wp-font-mono);
+  font-size: 11px;
+}
+.pdf-search-nav button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--wp-border);
+  background: transparent;
+  color: var(--wp-foreground);
+  cursor: pointer;
+}
+
+.pdfjs-stage {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.pdfjs-page-box {
+  position: relative;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #ffffff;
+}
+.pdfjs-canvas {
+  display: block;
+}
+.pdfjs-text-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-size-adjust: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pdfjs-text-layer span {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.pdfjs-text-layer ::selection {
+  background: rgba(99, 102, 241, 0.35);
+}
+.pdfjs-text-layer span.pdf-citation-hit {
+  background: rgba(250, 204, 21, 0.42);
+  border-radius: 2px;
+}
+.pdfjs-text-layer span.pdf-search-hit {
+  background: rgba(56, 189, 248, 0.45);
+  border-radius: 2px;
+}
+
+/* Progress Bars */
+.progress-track {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #818cf8, #38bdf8);
+  transition: width 240ms ease;
+}
+
+/* Inline Rename & Confirm Bars */
+.inline-rename-form {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.inline-rename-form input {
+  width: 100%;
+  min-width: 80px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--wp-primary);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--wp-foreground);
+  font-size: 12px;
+  outline: none;
+}
+.inline-rename-form button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--wp-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--wp-foreground);
+  cursor: pointer;
+}
+.inline-confirm-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(248, 113, 113, 0.1);
+  font-size: 11px;
+}
+.inline-confirm-bar button {
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--wp-border);
+  background: transparent;
+  color: var(--wp-foreground);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.inline-confirm-bar button.confirm-yes {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+/* Session Pill Controls & Stop Button */
+.session-pill-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.session-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.session-actions button {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--wp-muted-foreground);
+  cursor: pointer;
+}
+.session-actions button:hover {
+  color: var(--wp-foreground);
+  background: rgba(255, 255, 255, 0.08);
+}
+.composer-stop-btn {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.composer-stop-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
+}

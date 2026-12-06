@@ -9,3 +9,7 @@ export const feedbackSchema = z.object({
   helpful: z.boolean(),
   note: z.string().trim().max(500).optional(),
 });
+
+export const renameSessionSchema = z.object({
+  title: z.string().trim().min(1, "Title is required").max(120),
+});

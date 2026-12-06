@@ -2,7 +2,7 @@
 
   # AI Workspace
 
-  **Turn your documents into verified, page-cited briefings — never a guess.**
+  **Turn your documents into source-grounded briefings with verifiable page citations.**
 
   An end-to-end, full-stack document intelligence workspace built with React 19, Node.js, PostgreSQL (`pgvector`), local MiniLM embeddings, and Google Gemini. Upload PDFs, inspect sources inline, ask questions in plain language, and receive grounded answers with verifiable page-level citations.
 
@@ -29,7 +29,7 @@
 
 ## Overview
 
-Generic AI chat tools often hallucinate facts or cite pages that do not exist. **AI Workspace** enforces a strict **Retrieval-Augmented Generation (RAG)** pipeline:
+Generic AI chat tools often guess answers or cite pages that do not exist. **AI Workspace** focuses on **source-grounded answers and verifiable citations**:
 
 1. Every uploaded PDF is parsed **page by page** so each chunk retains its exact `pageNumber`.
 2. Answers are synthesized exclusively from the top-k most semantically similar chunks stored in `pgvector`.
